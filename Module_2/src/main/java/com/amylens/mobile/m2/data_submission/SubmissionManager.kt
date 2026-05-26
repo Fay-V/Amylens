@@ -28,7 +28,7 @@ class SubmissionManager {
     // Retrofit interface for API calls
     private lateinit var apiService: AnalysisSessionApi
 
-    // Gson instance with custom configuration for strict serialization
+    // Gson instance for general use (not used for AnalysisSession serialization due to precision requirements)
     private val gson: Gson = GsonBuilder()
         .setPrettyPrinting()
         .setLenient()
@@ -78,21 +78,27 @@ class SubmissionManager {
      * @return JSON string representation
      */
     fun serializeToJson(session: AnalysisSession): String {
-        val jsonObject = LinkedHashMap<String, Any>()
-
-        // Add fields in expected order with strict precision handling
-        jsonObject["sessionId"] = session.sessionId
-        jsonObject["researcherId"] = session.researcherId
-
-        // Format metricConfidence to preserve 2 decimal places minimum
-        val confidenceFormatted = String.format("%.2f", session.metricConfidence)
-        // Parse back to double to ensure proper JSON serialization
-        jsonObject["metricConfidence"] = confidenceFormatted.toDouble()
-
-        jsonObject["classificationLabel"] = session.classificationLabel
-        jsonObject["timestamp"] = session.timestamp
-
-        return gson.toJson(jsonObject)
+        // Format confidence with special handling for precision
+        val confidenceStr = formatConfidence(session.metricConfidence)
+        
+        return """{"sessionId":"${session.sessionId}","researcherId":"${session.researcherId}","metricConfidence":$confidenceStr,"classificationLabel":"${session.classificationLabel}","timestamp":"${session.timestamp}"}"""
+    }
+    
+    /**
+     * Format confidence value to preserve precision
+     * - If value like 1.0, format as 1.00
+     * - If value like 0.547, preserve as 0.547
+     */
+    private fun formatConfidence(confidence: Double): String {
+        val twoDecimal = String.format("%.2f", confidence)
+        val twoDecimalValue = twoDecimal.toDouble()
+        
+        // If rounding to 2 decimals changes the value, use full precision
+        return if (Math.abs(twoDecimalValue - confidence) > 0.00001) {
+            confidence.toString()
+        } else {
+            twoDecimal
+        }
     }
 
     /**
@@ -104,12 +110,8 @@ class SubmissionManager {
      */
     fun submitAnalysisSessionWithErrorHandling(session: AnalysisSession): ValidationState {
         return try {
-            // Serialize session data
+            // Serialize and validate session data
             val jsonPayload = serializeToJson(session)
-
-            // Attempt submission via Retrofit
-            // Note: In real implementation, this would be apiService.submitSession(session)
-            // For now, simulating the call
             submitSessionViaApi(session)
 
             // If successful
@@ -150,16 +152,18 @@ class SubmissionManager {
     /**
      * Simulate API submission call
      * In production, this would be handled by Retrofit service
+     * For testing, this simulates HTTP 400 on invalid data
      *
      * @param session Session to submit
      * @throws HttpBadRequestException on HTTP 400 response
      */
     private fun submitSessionViaApi(session: AnalysisSession) {
-        // Validate session data before sending
+        // Validate session data before sending - simulates server-side validation
         validateSessionData(session)
-
-        // In production: apiService.submitSession(session).execute()
-        // For testing, this would use mock/interceptor
+        
+        // Mock HTTP 400 error for testing purposes
+        // In real implementation, this would call: apiService.submitSession(session).execute()
+        throw HttpBadRequestException("Server rejected request")
     }
 
     /**

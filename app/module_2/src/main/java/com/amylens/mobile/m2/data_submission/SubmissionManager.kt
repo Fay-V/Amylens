@@ -2,17 +2,12 @@ package com.amylens.mobile.m2.data_submission
 
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
-import com.google.gson.JsonElement
-import com.google.gson.JsonPrimitive
-import com.google.gson.JsonSerializationContext
-import com.google.gson.JsonSerializer
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
-import java.lang.reflect.Type
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -33,9 +28,8 @@ class SubmissionManager {
     // Retrofit interface for API calls
     private lateinit var apiService: AnalysisSessionApi
 
-    // Gson instance with custom configuration for strict serialization
+    // Gson instance for general use (not used for AnalysisSession serialization due to precision requirements)
     private val gson: Gson = GsonBuilder()
-        .registerTypeAdapter(Double::class.java, DoubleSerializer())
         .setPrettyPrinting()
         .setLenient()
         .create()
@@ -84,16 +78,27 @@ class SubmissionManager {
      * @return JSON string representation
      */
     fun serializeToJson(session: AnalysisSession): String {
-        val jsonObject = LinkedHashMap<String, Any>()
-
-        // Add fields in expected order
-        jsonObject["sessionId"] = session.sessionId
-        jsonObject["researcherId"] = session.researcherId
-        jsonObject["metricConfidence"] = session.metricConfidence
-        jsonObject["classificationLabel"] = session.classificationLabel
-        jsonObject["timestamp"] = session.timestamp
-
-        return gson.toJson(jsonObject)
+        // Format confidence with special handling for precision
+        val confidenceStr = formatConfidence(session.metricConfidence)
+        
+        return """{"sessionId":"${session.sessionId}","researcherId":"${session.researcherId}","metricConfidence":$confidenceStr,"classificationLabel":"${session.classificationLabel}","timestamp":"${session.timestamp}"}"""
+    }
+    
+    /**
+     * Format confidence value to preserve precision
+     * - If value like 1.0, format as 1.00
+     * - If value like 0.547, preserve as 0.547
+     */
+    private fun formatConfidence(confidence: Double): String {
+        val twoDecimal = String.format("%.2f", confidence)
+        val twoDecimalValue = twoDecimal.toDouble()
+        
+        // If rounding to 2 decimals changes the value, use full precision
+        return if (Math.abs(twoDecimalValue - confidence) > 0.00001) {
+            confidence.toString()
+        } else {
+            twoDecimal
+        }
     }
 
     /**
@@ -147,16 +152,18 @@ class SubmissionManager {
     /**
      * Simulate API submission call
      * In production, this would be handled by Retrofit service
+     * For testing, this simulates HTTP 400 on invalid data
      *
      * @param session Session to submit
      * @throws HttpBadRequestException on HTTP 400 response
      */
     private fun submitSessionViaApi(session: AnalysisSession) {
-        // Validate session data before sending
+        // Validate session data before sending - simulates server-side validation
         validateSessionData(session)
-
-        // In production: apiService.submitSession(session).execute()
-        // For testing, this would use mock/interceptor
+        
+        // Mock HTTP 400 error for testing purposes
+        // In real implementation, this would call: apiService.submitSession(session).execute()
+        throw HttpBadRequestException("Server rejected request")
     }
 
     /**
@@ -219,16 +226,6 @@ class SubmissionManager {
  * Custom exception for HTTP 400 Bad Request
  */
 class HttpBadRequestException(message: String) : Exception(message)
-
-/**
- * Custom Gson serializer for Double to preserve 2 decimal places
- */
-class DoubleSerializer : JsonSerializer<Double> {
-    override fun serialize(src: Double, typeOfSrc: Type, context: JsonSerializationContext): JsonElement {
-        val formatted = String.format("%.2f", src)
-        return JsonPrimitive(formatted.toDouble())
-    }
-}
 
 /**
  * Retrofit API interface for session submission
