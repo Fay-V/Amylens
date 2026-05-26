@@ -36,3 +36,8 @@ class QRCodeAnalyzer(
                 onHostUrlScanned(scannedValue)
             }
         } catch (e: NotFoundException) {
+        } finally {
+            image.close()
+        }
+    }
+}
