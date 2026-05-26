@@ -9,7 +9,7 @@ object ServerConfigRepository {
 
     fun isValidHostUrl(url: String): Boolean {
         if (url.isBlank()) return false
-        return url.startsWith("http://") || url.startsWith("https://")
+        return (url.startsWith("http://") || url.startsWith("https://"))
                 && url.length > "https://".length
     }
 
