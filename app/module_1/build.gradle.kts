@@ -36,6 +36,7 @@ dependencies {
     implementation("androidx.compose.ui:ui:1.7.8")
     implementation("androidx.compose.material3:material3:1.3.2")
     implementation("androidx.activity:activity-compose:1.10.1")
+    debugImplementation("androidx.compose.ui:ui-tooling:1.7.8")
 
     // CameraX
     implementation("androidx.camera:camera-core:1.4.2")
