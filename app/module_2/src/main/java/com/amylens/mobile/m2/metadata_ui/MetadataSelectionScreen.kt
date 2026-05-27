@@ -23,6 +23,7 @@ import com.amylens.mobile.m1.qr_and_device_setup.ServerConfigRepository
 import com.amylens.mobile.m2.submission_and_sync.ApiClientFactory
 import kotlinx.coroutines.launch
 
+import com.amylens.mobile.m2.offline_queue.QueueStatusBanner
 import androidx.compose.ui.tooling.preview.Preview
 
 /**
@@ -40,6 +41,8 @@ fun MetadataSelectionScreenPreview() {
             seasons = listOf("Dry Season 2025", "Wet Season 2025"),
             isLoading = false,
             isOfflineMode = false,
+            pendingUploads = 3,
+            onViewQueue = {},
             onRunClassifier = {}
         )
     }
@@ -47,7 +50,8 @@ fun MetadataSelectionScreenPreview() {
 
 @Composable
 fun MetadataSelectionScreen(
-    onRunClassifier: (metadata: MetadataSelectionInput) -> Unit
+    onRunClassifier: (metadata: MetadataSelectionInput) -> Unit,
+    onViewQueue: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -57,6 +61,7 @@ fun MetadataSelectionScreen(
     var varieties by remember { mutableStateOf<List<String>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isOfflineMode by remember { mutableStateOf(false) }
+    var pendingUploads by remember { mutableStateOf(0) }
     
     // Fixed options per spec
     val trialStages = listOf("OYT", "PYT", "MET", "NCT")
@@ -86,6 +91,9 @@ fun MetadataSelectionScreen(
                 isOfflineMode = true
                 isLoading = false
             }
+            
+            // Mock pending uploads for UI demonstration
+            pendingUploads = 3
         }
     }
     
@@ -96,6 +104,8 @@ fun MetadataSelectionScreen(
         seasons = seasons,
         isLoading = isLoading,
         isOfflineMode = isOfflineMode,
+        pendingUploads = pendingUploads,
+        onViewQueue = onViewQueue,
         onRunClassifier = onRunClassifier
     )
 }
@@ -108,6 +118,8 @@ fun MetadataSelectionContent(
     seasons: List<String>,
     isLoading: Boolean,
     isOfflineMode: Boolean,
+    pendingUploads: Int,
+    onViewQueue: () -> Unit,
     onRunClassifier: (metadata: MetadataSelectionInput) -> Unit
 ) {
     // Form state
@@ -197,6 +209,11 @@ fun MetadataSelectionContent(
                         Column(
                             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
                         ) {
+                            QueueStatusBanner(
+                                pendingCount = pendingUploads,
+                                onClick = onViewQueue
+                            )
+
                             MetadataInputField(
                                 label = "Researcher Name",
                                 placeholder = "Select name...",

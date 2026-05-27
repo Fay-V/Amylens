@@ -24,6 +24,7 @@ import com.amylens.mobile.m2.classification.ResultScreen
 import com.amylens.mobile.m2.submission_and_sync.SessionSubmissionScreen
 import com.amylens.mobile.m2.submission_and_sync.SessionRequest
 import com.amylens.mobile.m2.offline_queue.OfflineQueueScreen
+import com.amylens.mobile.m2.offline_queue.QueueItem
 import java.time.Instant
 
 class MainActivity : ComponentActivity() {
@@ -120,6 +121,9 @@ class MainActivity : ComponentActivity() {
                             metadata = metadataInput
                             resultVariety = metadataInput.variety
                             currentScreen = "classification_loading"
+                        },
+                        onViewQueue = {
+                            currentScreen = "offline_queue"
                         }
                     )
                 }
@@ -170,15 +174,19 @@ class MainActivity : ComponentActivity() {
                         SessionSubmissionScreen(
                             sessionRequest = sessionRequest,
                             onSuccess = { currentScreen = "new_session" },
-                            onRetry = { currentScreen = "result_display" }
+                            onViewQueue = { currentScreen = "offline_queue" }
                         )
                     }
                 }
                 
                 "offline_queue" -> {
                     OfflineQueueScreen(
-                        pendingSessions = emptyList(), // TODO: Persistent storage
-                        onRetryAll = { /* TODO */ },
+                        pendingSessions = listOf(
+                            QueueItem("Session #004", "Medium", "91", "4 min"),
+                            QueueItem("Session #003", "High", "88", "8 min"),
+                            QueueItem("Session #003", "Waxy", "72", status = "halted")
+                        ),
+                        isWifiConnected = false, // Mock state
                         onBack = { currentScreen = "new_session" }
                     )
                 }
