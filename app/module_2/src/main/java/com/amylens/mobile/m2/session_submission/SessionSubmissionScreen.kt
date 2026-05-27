@@ -1,10 +1,12 @@
 package com.amylens.mobile.m2.session_submission
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import android.content.Context
@@ -61,6 +63,7 @@ fun SessionSubmissionScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color.Black)
             .padding(16.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -68,14 +71,17 @@ fun SessionSubmissionScreen(
             SubmissionState.Sending -> {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(64.dp)
+                        modifier = Modifier.size(64.dp),
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         "Submitting Session...",
                         style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White,
                         modifier = Modifier.padding(top = 24.dp)
                     )
                 }
@@ -95,11 +101,13 @@ fun SessionSubmissionScreen(
                     Text(
                         "Session Submitted",
                         style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White,
                         modifier = Modifier.padding(top = 16.dp)
                     )
                     Text(
                         "Your results have been sent to the backend.",
                         style = MaterialTheme.typography.bodyMedium,
+                        color = Color.LightGray,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
@@ -119,13 +127,14 @@ fun SessionSubmissionScreen(
                     Text(
                         "Submission Failed",
                         style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White,
                         modifier = Modifier.padding(top = 16.dp)
                     )
                     Text(
                         errorMessage ?: "Unknown error occurred",
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = MaterialTheme.colorScheme.error
+                        color = Color(0xFFFF8A8A),
+                        modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp)
                     )
                     
                     Button(
@@ -133,9 +142,12 @@ fun SessionSubmissionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 24.dp)
-                            .height(48.dp)
+                            .height(56.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
                     ) {
-                        Text("Retry")
+                        Text("Retry", color = Color.White)
                     }
                 }
             }
@@ -148,3 +160,4 @@ enum class SubmissionState {
     Success,
     Failed
 }
+

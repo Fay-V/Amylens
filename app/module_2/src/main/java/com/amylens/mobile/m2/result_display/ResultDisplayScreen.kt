@@ -2,6 +2,8 @@ package com.amylens.mobile.m2.result_display
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,22 +38,26 @@ fun ResultDisplayScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-        verticalArrangement = Arrangement.Top,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(Color.Black)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.Top
     ) {
+        // Header
         Text(
             "Classification Results",
             style = MaterialTheme.typography.headlineSmall,
+            color = Color.White,
             modifier = Modifier.padding(bottom = 24.dp)
         )
         
-        // Amylose class result
-        Card(
+        // Amylose class result card
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
+            color = Color(0xFF222222),
+            shape = RoundedCornerShape(8.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -61,7 +67,8 @@ fun ResultDisplayScreen(
             ) {
                 Text(
                     "Amylose Class",
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.LightGray
                 )
                 Text(
                     amyloseClass,
@@ -73,10 +80,12 @@ fun ResultDisplayScreen(
         }
         
         // Confidence score with progress bar
-        Card(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
+            color = Color(0xFF222222),
+            shape = RoundedCornerShape(8.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -85,27 +94,30 @@ fun ResultDisplayScreen(
             ) {
                 Text(
                     "Confidence Score",
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.LightGray
                 )
                 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     LinearProgressIndicator(
                         progress = { confidenceScore.toFloat() },
                         modifier = Modifier
                             .weight(1f)
-                            .height(16.dp),
+                            .height(12.dp),
                         color = if (isLowConfidence) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        trackColor = Color(0xFF444444)
                     )
                     Text(
                         "$confidencePercent%",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = 12.dp)
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier.width(40.dp)
                     )
                 }
                 
@@ -115,13 +127,13 @@ fun ResultDisplayScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
+                        color = Color(0xFF332222),
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Text(
-                            "⚠ Low confidence. Consider retaking.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            "⚠ Low confidence (${confidencePercent}%). Consider retaking.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFF8A8A),
                             modifier = Modifier.padding(8.dp)
                         )
                     }
@@ -129,27 +141,55 @@ fun ResultDisplayScreen(
             }
         }
         
-        // Variety and grain count
-        Card(
+        // Variety and grain count card
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 24.dp)
+                .padding(bottom = 24.dp),
+            color = Color(0xFF222222),
+            shape = RoundedCornerShape(8.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                Text(
-                    "Variety: $variety",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                if (grainCount > 0) {
-                    Text(
-                        "Grains Detected: $grainCount",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Variety",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.LightGray
+                        )
+                        Text(
+                            variety,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    
+                    if (grainCount > 0) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                "Grains Detected",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.LightGray
+                            )
+                            Text(
+                                "$grainCount",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -167,7 +207,14 @@ fun ResultDisplayScreen(
                 onClick = onRetake,
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .height(56.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = Color.White
+                ),
+                border = androidx.compose.material3.BorderStroke(
+                    1.dp,
+                    Color.Gray
+                )
             ) {
                 Text("Retake")
             }
@@ -176,9 +223,12 @@ fun ResultDisplayScreen(
                 onClick = onSubmit,
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .height(56.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
             ) {
-                Text("Submit")
+                Text("Submit", color = Color.White)
             }
         }
     }

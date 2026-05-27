@@ -1,11 +1,12 @@
 package com.amylens.mobile.m2.classification_loading
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.amylens.mobile.m2.BlueChannelClassifier
 import kotlinx.coroutines.launch
@@ -48,36 +49,48 @@ fun ClassificationLoadingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color.Black)
             .padding(16.dp),
         contentAlignment = Alignment.Center
     ) {
         if (errorMessage != null) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
             ) {
+                Text(
+                    "✗",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.error
+                )
                 Text(
                     "Classification Error",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = Color.White,
+                    modifier = Modifier.padding(top = 16.dp)
                 )
                 Text(
                     errorMessage!!,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 16.dp)
+                    color = Color.LightGray,
+                    modifier = Modifier.padding(top = 12.dp)
                 )
             }
         } else {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(64.dp)
+                    modifier = Modifier.size(64.dp),
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     "Analyzing Rice Sample...",
                     style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White,
                     modifier = Modifier.padding(top = 24.dp)
                 )
             }
@@ -96,3 +109,4 @@ fun mapConfidenceToAmyloseClass(confidence: Double): String {
         else -> "High"
     }
 }
+
