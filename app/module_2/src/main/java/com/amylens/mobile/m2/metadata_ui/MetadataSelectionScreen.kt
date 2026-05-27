@@ -35,13 +35,13 @@ import androidx.compose.ui.tooling.preview.Preview
 fun MetadataSelectionScreenPreview() {
     MaterialTheme {
         MetadataSelectionContent(
-            researchers = listOf("Juan Dela Cruz", "Maria Clara"),
-            varieties = listOf("NSIC Rc 222", "IR64"),
-            trialStages = listOf("Vegetative", "Reproductive", "Mature"),
-            seasons = listOf("Dry Season 2025", "Wet Season 2025"),
+            researchers = listOf("John Doe", "Maria Clara"),
+            varieties = listOf("NSIC RC 222", "IR64"),
+            trialStages = listOf("Vegetative", "OYT", "PYT", "MET", "NCT"),
+            seasons = listOf("Wet season 2025", "Dry", "Wet"),
             isLoading = false,
             isOfflineMode = false,
-            pendingUploads = 3,
+            pendingUploads = 0,
             onViewQueue = {},
             onRunClassifier = {}
         )
@@ -57,15 +57,15 @@ fun MetadataSelectionScreen(
     val scope = rememberCoroutineScope()
     
     // UI state
-    var researchers by remember { mutableStateOf<List<String>>(emptyList()) }
-    var varieties by remember { mutableStateOf<List<String>>(emptyList()) }
+    var researchers by remember { mutableStateOf<List<String>>(listOf("John Doe")) }
+    var varieties by remember { mutableStateOf<List<String>>(listOf("NSIC RC 222")) }
     var isLoading by remember { mutableStateOf(true) }
     var isOfflineMode by remember { mutableStateOf(false) }
     var pendingUploads by remember { mutableStateOf(0) }
     
     // Fixed options per spec
-    val trialStages = listOf("OYT", "PYT", "MET", "NCT")
-    val seasons = listOf("Dry", "Wet")
+    val trialStages = listOf("Vegetative", "OYT", "PYT", "MET", "NCT")
+    val seasons = listOf("Wet season 2025", "Dry", "Wet")
     
     // Load data
     LaunchedEffect(Unit) {
@@ -78,22 +78,23 @@ fun MetadataSelectionScreen(
                 val usersResponse = apiService.getDeviceUsers(ssaid)
                 val varietiesResponse = apiService.getVarieties()
                 
-                researchers = usersResponse.users
-                varieties = varietiesResponse.varieties
+                // Prepend requested defaults if they aren't in the API response
+                researchers = (listOf("John Doe") + usersResponse.users).distinct()
+                varieties = (listOf("NSIC RC 222") + varietiesResponse.varieties).distinct()
                 
                 cacheOptions(context, researchers, varieties)
                 isLoading = false
             } catch (e: Exception) {
                 loadCachedOptions(context) { (cachedRes, cachedVar) ->
-                    researchers = cachedRes
-                    varieties = cachedVar
+                    researchers = (listOf("John Doe") + cachedRes).distinct()
+                    varieties = (listOf("NSIC RC 222") + cachedVar).distinct()
                 }
                 isOfflineMode = true
                 isLoading = false
             }
             
-            // Mock pending uploads for UI demonstration
-            pendingUploads = 3
+            // Default to 0 pending uploads as requested
+            pendingUploads = 0
         }
     }
     
@@ -127,6 +128,9 @@ fun MetadataSelectionContent(
     var selectedVariety by remember { mutableStateOf<String?>(null) }
     var selectedTrialStage by remember { mutableStateOf<String?>(null) }
     var selectedSeason by remember { mutableStateOf<String?>(null) }
+
+    // Validation state
+    var showErrors by remember { mutableStateOf(false) }
 
     val isFormValid = selectedResearcher != null && selectedVariety != null &&
             selectedTrialStage != null && selectedSeason != null
@@ -219,8 +223,10 @@ fun MetadataSelectionContent(
                                 placeholder = "Select name...",
                                 selectedValue = selectedResearcher,
                                 options = researchers,
-                                onSelected = { selectedResearcher = it },
-                                errorMessage = if (selectedResearcher == null) "Required — select a researcher" else null
+                                onSelected = { 
+                                    selectedResearcher = it
+                                },
+                                errorMessage = if (showErrors && selectedResearcher == null) "Required — select a researcher" else null
                             )
 
                             Spacer(Modifier.height(16.dp))
@@ -230,8 +236,10 @@ fun MetadataSelectionContent(
                                 placeholder = "Select variety...",
                                 selectedValue = selectedVariety,
                                 options = varieties,
-                                onSelected = { selectedVariety = it },
-                                errorMessage = if (selectedVariety == null) "Required — select a variety" else null
+                                onSelected = { 
+                                    selectedVariety = it
+                                },
+                                errorMessage = if (showErrors && selectedVariety == null) "Required — select a variety" else null
                             )
 
                             Spacer(Modifier.height(16.dp))
@@ -241,7 +249,10 @@ fun MetadataSelectionContent(
                                 placeholder = "Select stage...",
                                 selectedValue = selectedTrialStage,
                                 options = trialStages,
-                                onSelected = { selectedTrialStage = it }
+                                onSelected = { 
+                                    selectedTrialStage = it
+                                },
+                                errorMessage = if (showErrors && selectedTrialStage == null) "Required — select a trial stage" else null
                             )
 
                             Spacer(Modifier.height(16.dp))
@@ -251,7 +262,10 @@ fun MetadataSelectionContent(
                                 placeholder = "Select season...",
                                 selectedValue = selectedSeason,
                                 options = seasons,
-                                onSelected = { selectedSeason = it }
+                                onSelected = { 
+                                    selectedSeason = it
+                                },
+                                errorMessage = if (showErrors && selectedSeason == null) "Required — select a season" else null
                             )
                             
                             Spacer(Modifier.height(32.dp))
@@ -269,6 +283,8 @@ fun MetadataSelectionContent(
                                             season = selectedSeason!!
                                         )
                                     )
+                                } else {
+                                    showErrors = true
                                 }
                             },
                             modifier = Modifier
@@ -281,7 +297,8 @@ fun MetadataSelectionContent(
                                 disabledContainerColor = Color(0xFF2A2A2A),
                                 disabledContentColor = Color.Gray
                             ),
-                            enabled = isFormValid
+                            // Button is always enabled to allow user to trigger validation
+                            enabled = true 
                         ) {
                             Text(
                                 "Run Classifier",
@@ -306,7 +323,7 @@ fun MetadataInputField(
     errorMessage: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val isError = errorMessage != null && selectedValue == null
+    val isError = errorMessage != null
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -371,7 +388,7 @@ fun MetadataInputField(
 
         if (isError) {
             Text(
-                text = errorMessage,
+                text = errorMessage!!,
                 color = Color(0xFFCF6679),
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(top = 4.dp, start = 4.dp)
