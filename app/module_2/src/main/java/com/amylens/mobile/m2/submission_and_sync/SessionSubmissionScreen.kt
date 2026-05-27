@@ -1,4 +1,4 @@
-package com.amylens.mobile.m2.session_submission
+package com.amylens.mobile.m2.submission_and_sync
 
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
@@ -14,8 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.amylens.mobile.m2.data_submission.SessionRequest
-import com.amylens.mobile.m2.data_submission.SubmissionManager
 
 /**
  * SessionSubmissionScreen - Handle session submission with three states

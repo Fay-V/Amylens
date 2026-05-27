@@ -1,4 +1,4 @@
-package com.amylens.mobile.m2.data_submission
+package com.amylens.mobile.m2.submission_and_sync
 
 import android.content.Context
 import com.amylens.mobile.m1.qr_and_device_setup.ServerConfigRepository

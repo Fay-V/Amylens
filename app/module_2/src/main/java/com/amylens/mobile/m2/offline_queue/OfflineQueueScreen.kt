@@ -12,7 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.amylens.mobile.m2.data_submission.SessionRequest
+import com.amylens.mobile.m2.submission_and_sync.SessionRequest
 
 /**
  * OfflineQueueScreen - Display and manage pending session uploads

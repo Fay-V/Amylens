@@ -1,4 +1,4 @@
-package com.amylens.mobile.m2.data_submission
+package com.amylens.mobile.m2.submission_and_sync
 
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory

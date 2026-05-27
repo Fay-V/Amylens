@@ -1,20 +1,20 @@
-package com.amylens.mobile.m2
+package com.amylens.mobile.m2.classification
 
 import org.junit.Test
 import org.junit.Before
 import org.junit.Assert.*
 
 /**
- * Test suite for BlueChannelClassifier processing validation
+ * Test suite for AmyloseClassifier processing validation
  * MOB-007: Blue-Channel (b^*) Extraction & Non-AI Iterative Aggregation
  *
  * Verifies that processing uniform or edge-case pixel arrays results in a double
  * safely restricted within the 0.00 to 1.00 range boundaries.
  * The MetricConfidence score must never violate this mandatory contract.
  */
-class BlueChannelClassifierTest {
+class AmyloseClassifierTest {
 
-    private lateinit var blueChannelClassifier: BlueChannelClassifier
+    private lateinit var amyloseClassifier: AmyloseClassifier
 
     private companion object {
         const val CONFIDENCE_MIN = 0.0
@@ -23,7 +23,7 @@ class BlueChannelClassifierTest {
 
     @Before
     fun setUp() {
-        blueChannelClassifier = BlueChannelClassifier()
+        amyloseClassifier = AmyloseClassifier()
     }
 
     /**
@@ -35,7 +35,7 @@ class BlueChannelClassifierTest {
         val uniformPixelArray = DoubleArray(1000) { 0.5 }
 
         // When: Process the pixel array
-        val metricConfidence = blueChannelClassifier.processPixelArray(uniformPixelArray)
+        val metricConfidence = amyloseClassifier.processPixelArray(uniformPixelArray)
 
         // Then: Result must be within valid range [0.00, 1.00]
         assertTrue("Confidence must be >= 0.0", metricConfidence >= CONFIDENCE_MIN)
@@ -51,7 +51,7 @@ class BlueChannelClassifierTest {
         val zeroPixelArray = DoubleArray(1000) { 0.0 }
 
         // When: Process the pixel array
-        val metricConfidence = blueChannelClassifier.processPixelArray(zeroPixelArray)
+        val metricConfidence = amyloseClassifier.processPixelArray(zeroPixelArray)
 
         // Then: Result must be within valid range [0.00, 1.00]
         assertTrue("Confidence from zero array must be >= 0.0", metricConfidence >= CONFIDENCE_MIN)
@@ -67,7 +67,7 @@ class BlueChannelClassifierTest {
         val maxPixelArray = DoubleArray(1000) { 1.0 }
 
         // When: Process the pixel array
-        val metricConfidence = blueChannelClassifier.processPixelArray(maxPixelArray)
+        val metricConfidence = amyloseClassifier.processPixelArray(maxPixelArray)
 
         // Then: Result must be within valid range [0.00, 1.00]
         assertTrue("Confidence from max array must be >= 0.0", metricConfidence >= CONFIDENCE_MIN)
@@ -83,7 +83,7 @@ class BlueChannelClassifierTest {
         val variablePixelArray = doubleArrayOf(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
 
         // When: Process the pixel array
-        val metricConfidence = blueChannelClassifier.processPixelArray(variablePixelArray)
+        val metricConfidence = amyloseClassifier.processPixelArray(variablePixelArray)
 
         // Then: Even if internal calculation exceeds bounds, result must be clamped
         assertTrue("Confidence must never exceed 1.0", metricConfidence <= CONFIDENCE_MAX)
@@ -99,7 +99,7 @@ class BlueChannelClassifierTest {
         val emptyPixelArray = DoubleArray(0)
 
         // When: Process the empty pixel array
-        val metricConfidence = blueChannelClassifier.processPixelArray(emptyPixelArray)
+        val metricConfidence = amyloseClassifier.processPixelArray(emptyPixelArray)
 
         // Then: Even for empty input, result must be within valid range
         assertTrue("Empty array confidence must be >= 0.0", metricConfidence >= CONFIDENCE_MIN)
@@ -115,7 +115,7 @@ class BlueChannelClassifierTest {
         val singlePixelArray = doubleArrayOf(0.75)
 
         // When: Process the single-element array
-        val metricConfidence = blueChannelClassifier.processPixelArray(singlePixelArray)
+        val metricConfidence = amyloseClassifier.processPixelArray(singlePixelArray)
 
         // Then: Result must be within valid range
         assertTrue("Single element confidence must be >= 0.0", metricConfidence >= CONFIDENCE_MIN)
@@ -131,7 +131,7 @@ class BlueChannelClassifierTest {
         val pixelArray = doubleArrayOf(0.25, 0.35, 0.45, 0.55, 0.65)
 
         // When: Process the pixel array
-        val metricConfidence = blueChannelClassifier.processPixelArray(pixelArray)
+        val metricConfidence = amyloseClassifier.processPixelArray(pixelArray)
 
         // Then: Confidence must preserve decimal precision (not be 0.0 or 1.0 only)
         // Verify it's a double with potential decimal places
@@ -151,8 +151,8 @@ class BlueChannelClassifierTest {
         val pixelArray = doubleArrayOf(0.3, 0.4, 0.5, 0.6, 0.7)
 
         // When: Process the same array twice
-        val firstResult = blueChannelClassifier.processPixelArray(pixelArray)
-        val secondResult = blueChannelClassifier.processPixelArray(pixelArray)
+        val firstResult = amyloseClassifier.processPixelArray(pixelArray)
+        val secondResult = amyloseClassifier.processPixelArray(pixelArray)
 
         // Then: Results should be identical (deterministic processing)
         assertEquals("Confidence calculation must be deterministic", firstResult, secondResult, 0.0001)

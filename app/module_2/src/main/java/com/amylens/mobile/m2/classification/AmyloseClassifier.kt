@@ -1,7 +1,7 @@
-package com.amylens.mobile.m2
+package com.amylens.mobile.m2.classification
 
 /**
- * BlueChannelClassifier - Blue-channel (b^*) extraction and iterative aggregation
+ * AmyloseClassifier - Blue-channel (b^*) extraction and iterative aggregation
  * MOB-007: Blue-Channel (b^*) Extraction & Non-AI Iterative Aggregation
  *
  * Processes the processedPixelArray unpacked directly from Module 1's memory payload container.
@@ -9,7 +9,7 @@ package com.amylens.mobile.m2
  * The calculated final value is clamped to ensure it never violates the mandatory 0.00 to 1.00
  * range contract.
  */
-class BlueChannelClassifier {
+class AmyloseClassifier {
 
     companion object {
         private const val CONFIDENCE_MIN = 0.0

@@ -1,4 +1,4 @@
-package com.amylens.mobile.m2.result_display
+package com.amylens.mobile.m2.classification
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * ResultDisplayScreen - Show classification results with confidence score
+ * ResultScreen - Show classification results with confidence score
  * 
  * Displays:
  * - Amylose classification (Waxy, Low, Intermediate, High)
@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
  * - Submit button (to session submission)
  */
 @Composable
-fun ResultDisplayScreen(
+fun ResultScreen(
     amyloseClass: String,
     confidenceScore: Double,  // 0.0 to 1.0
     variety: String,

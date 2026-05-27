@@ -1,4 +1,4 @@
-package com.amylens.mobile.m2.metadata_input
+package com.amylens.mobile.m2.metadata_ui
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amylens.mobile.m1.qr_and_device_setup.ServerConfigRepository
-import com.amylens.mobile.m2.data_submission.ApiClientFactory
+import com.amylens.mobile.m2.submission_and_sync.ApiClientFactory
 import kotlinx.coroutines.launch
 
 import androidx.compose.ui.tooling.preview.Preview
@@ -127,7 +127,6 @@ fun MetadataSelectionContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
             // Top App Bar Area
@@ -149,15 +148,16 @@ fun MetadataSelectionContent(
 
             Spacer(Modifier.height(16.dp))
 
-            // Main Card Container
+            // Main Card Container - fills available space with weight
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 color = Color(0xFF1E1E1E), // Dark card background
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp)
+                    modifier = Modifier.fillMaxSize().padding(20.dp)
                 ) {
+                    // Header Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -189,52 +189,58 @@ fun MetadataSelectionContent(
                     Spacer(Modifier.height(24.dp))
 
                     if (isLoading) {
-                        Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = Color.White)
                         }
                     } else {
-                        MetadataInputField(
-                            label = "Researcher Name",
-                            placeholder = "Select name...",
-                            selectedValue = selectedResearcher,
-                            options = researchers,
-                            onSelected = { selectedResearcher = it },
-                            errorMessage = if (selectedResearcher == null) "Required — select a researcher" else null
-                        )
+                        // Scrollable field area
+                        Column(
+                            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+                        ) {
+                            MetadataInputField(
+                                label = "Researcher Name",
+                                placeholder = "Select name...",
+                                selectedValue = selectedResearcher,
+                                options = researchers,
+                                onSelected = { selectedResearcher = it },
+                                errorMessage = if (selectedResearcher == null) "Required — select a researcher" else null
+                            )
 
-                        Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(16.dp))
 
-                        MetadataInputField(
-                            label = "Rice Variety",
-                            placeholder = "Select variety...",
-                            selectedValue = selectedVariety,
-                            options = varieties,
-                            onSelected = { selectedVariety = it },
-                            errorMessage = if (selectedVariety == null) "Required — select a variety" else null
-                        )
+                            MetadataInputField(
+                                label = "Rice Variety",
+                                placeholder = "Select variety...",
+                                selectedValue = selectedVariety,
+                                options = varieties,
+                                onSelected = { selectedVariety = it },
+                                errorMessage = if (selectedVariety == null) "Required — select a variety" else null
+                            )
 
-                        Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(16.dp))
 
-                        MetadataInputField(
-                            label = "Trial Stage",
-                            placeholder = "Select stage...",
-                            selectedValue = selectedTrialStage,
-                            options = trialStages,
-                            onSelected = { selectedTrialStage = it }
-                        )
+                            MetadataInputField(
+                                label = "Trial Stage",
+                                placeholder = "Select stage...",
+                                selectedValue = selectedTrialStage,
+                                options = trialStages,
+                                onSelected = { selectedTrialStage = it }
+                            )
 
-                        Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(16.dp))
 
-                        MetadataInputField(
-                            label = "Season",
-                            placeholder = "Select season...",
-                            selectedValue = selectedSeason,
-                            options = seasons,
-                            onSelected = { selectedSeason = it }
-                        )
+                            MetadataInputField(
+                                label = "Season",
+                                placeholder = "Select season...",
+                                selectedValue = selectedSeason,
+                                options = seasons,
+                                onSelected = { selectedSeason = it }
+                            )
+                            
+                            Spacer(Modifier.height(32.dp))
+                        }
 
-                        Spacer(Modifier.height(32.dp))
-
+                        // FIXED Button at the bottom of the card
                         Button(
                             onClick = {
                                 if (isFormValid) {
@@ -254,7 +260,9 @@ fun MetadataSelectionContent(
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isFormValid) Color(0xFF444444) else Color(0xFF2A2A2A),
-                                contentColor = if (isFormValid) Color.White else Color.Gray
+                                contentColor = if (isFormValid) Color.White else Color.Gray,
+                                disabledContainerColor = Color(0xFF2A2A2A),
+                                disabledContentColor = Color.Gray
                             ),
                             enabled = isFormValid
                         ) {

@@ -17,12 +17,12 @@ import com.amylens.mobile.m1.data_handoff.AnalysisSessionPayload
 import com.amylens.mobile.m1.qr_and_device_setup.CameraCaptureScreen
 import com.amylens.mobile.m1.validation.ValidationLoadingScreen
 import com.amylens.mobile.m1.data_handoff.SegmentationLoadingScreen
-import com.amylens.mobile.m2.metadata_input.MetadataSelectionScreen
-import com.amylens.mobile.m2.metadata_input.MetadataSelectionInput
-import com.amylens.mobile.m2.classification_loading.ClassificationLoadingScreen
-import com.amylens.mobile.m2.result_display.ResultDisplayScreen
-import com.amylens.mobile.m2.session_submission.SessionSubmissionScreen
-import com.amylens.mobile.m2.data_submission.SessionRequest
+import com.amylens.mobile.m2.metadata_ui.MetadataSelectionScreen
+import com.amylens.mobile.m2.metadata_ui.MetadataSelectionInput
+import com.amylens.mobile.m2.classification.ClassificationProgressView
+import com.amylens.mobile.m2.classification.ResultScreen
+import com.amylens.mobile.m2.submission_and_sync.SessionSubmissionScreen
+import com.amylens.mobile.m2.submission_and_sync.SessionRequest
 import com.amylens.mobile.m2.offline_queue.OfflineQueueScreen
 import java.time.Instant
 
@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 }
                 
                 "classification_loading" -> {
-                    ClassificationLoadingScreen(
+                    ClassificationProgressView(
                         pixelArray = classificationPixelArray,
                         onClassificationComplete = { confidence, amyloseClassResult ->
                             classificationConfidence = confidence
@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
                 }
                 
                 "result_display" -> {
-                    ResultDisplayScreen(
+                    ResultScreen(
                         amyloseClass = amyloseClass,
                         confidenceScore = classificationConfidence,
                         variety = resultVariety,
