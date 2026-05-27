@@ -15,6 +15,7 @@ import com.amylens.mobile.m1.data_handoff.AnalysisSessionPayload
 import com.amylens.mobile.m1.qr_and_device_setup.CameraCaptureScreen
 import com.amylens.mobile.m1.qr_and_device_setup.DeviceSetupScreen
 import com.amylens.mobile.m1.validation.ValidationLoadingScreen
+import com.amylens.mobile.m1.data_handoff.SegmentationLoadingScreen
 import com.amylens.mobile.m2.metadata_input.MetadataSelectionScreen
 import com.amylens.mobile.m2.data_submission.SubmissionManager
 
@@ -39,8 +40,11 @@ class MainActivity : ComponentActivity() {
                 )
                 "validation" -> ValidationFeedbackView(
                     errors = emptyList(),
-                    onProceed = { currentScreen = "segmentation" },
-                    onRetry = { currentScreen = "qr_scan" }
+                    onProceed = { currentScreen = "segmentation_loading" },
+                    onRetry = { currentScreen = "camera_capture" }
+                )
+                "segmentation_loading" -> SegmentationLoadingScreen(
+                    onSegmentationComplete = { currentScreen = "segmentation" }
                 )
                 "segmentation" -> sessionPayload?.let { payload ->
                     SegmentationResultView(
@@ -53,8 +57,7 @@ class MainActivity : ComponentActivity() {
                     onBack = { currentScreen = "qr_scan" }
                 )
                 "metadata" -> {
-                    // MetadataSelectionScreen wiring goes here
-                    currentScreen = "done"
+                    // TODO feat(module_2): wire MetadataSelectionScreen Composable here
                 }
             }
         }
