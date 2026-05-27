@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 fun ClassificationProgressView(
     pixelArray: IntArray = IntArray(0),
     onClassificationComplete: (confidence: Double, amyloseClass: String) -> Unit,
+    onBack: () -> Unit,
     onError: (errorMessage: String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -55,14 +56,16 @@ fun ClassificationProgressView(
 
     ClassificationProgressContent(
         errorMessage = errorMessage,
-        grainCount = pixelArray.size / 100 // Mock grain count for display
+        grainCount = pixelArray.size / 100, // Mock grain count for display
+        onBack = onBack
     )
 }
 
 @Composable
 fun ClassificationProgressContent(
     errorMessage: String? = null,
-    grainCount: Int = 48
+    grainCount: Int = 48,
+    onBack: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -196,11 +199,31 @@ fun ClassificationProgressContent(
                     
                     Spacer(Modifier.height(20.dp))
                     
-                    Text(
-                        "Do not close the app",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
-                    )
+                    if (errorMessage == null) {
+                        Text(
+                            "Do not close the app",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+                    } else {
+                        Button(
+                            onClick = onBack,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF444444),
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(
+                                "Back",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
             

@@ -132,9 +132,9 @@ class MainActivity : ComponentActivity() {
                             amyloseClass = amyloseClassResult
                             currentScreen = "result_display"
                         },
+                        onBack = { currentScreen = "metadata" },
                         onError = { error ->
-                            // In a real app we'd show a Snackbar
-                            currentScreen = "metadata"
+                            // Optional: handle background error if needed
                         }
                     )
                 }

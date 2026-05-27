@@ -11,19 +11,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * ResultScreen - Show classification results with confidence score
- * 
- * Displays:
- * - Amylose classification (Waxy, Low, Intermediate, High)
- * - Confidence score as progress bar
- * - Warning flag if confidence < 85%
- * - Grain count estimate
- * - Variety name
- * - Retake button (back to camera_capture)
- * - Submit button (to session submission)
+ * Matches visual specification 2.3 for Result Display
  */
 @Composable
 fun ResultScreen(
@@ -35,203 +30,215 @@ fun ResultScreen(
     onSubmit: () -> Unit
 ) {
     val confidencePercent = (confidenceScore * 100).toInt()
-    val isLowConfidence = confidenceScore < 0.85
-    
-    Column(
+    val isLowConfidence = confidencePercent < 85
+    val barColor = if (isLowConfidence) Color(0xFFFFC107) else Color(0xFF2196F3)
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Top
     ) {
-        // Header
-        Text(
-            "Classification Results",
-            style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
-            modifier = Modifier.padding(bottom = 24.dp)
-        )
-        
-        // Amylose class result card
-        Surface(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            color = Color(0xFF222222),
-            shape = RoundedCornerShape(8.dp)
+                .fillMaxSize()
+                .padding(16.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            // Header Area
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "Amylose Class",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.LightGray
+                Box(
+                    modifier = Modifier.size(12.dp).background(Color.Gray, RoundedCornerShape(50))
                 )
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    amyloseClass,
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp)
+                    "AmyLens",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
                 )
             }
-        }
-        
-        // Confidence score with progress bar
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            color = Color(0xFF222222),
-            shape = RoundedCornerShape(8.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
+
+            Spacer(Modifier.height(16.dp))
+
+            // Main Card
+            Surface(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                color = Color(0xFF1E1E1E),
+                shape = RoundedCornerShape(16.dp)
             ) {
-                Text(
-                    "Confidence Score",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.LightGray
-                )
-                
-                Row(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .fillMaxSize()
+                        .padding(20.dp)
+                        .verticalScroll(rememberScrollState())
                 ) {
-                    LinearProgressIndicator(
-                        progress = { confidenceScore.toFloat() },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(12.dp),
-                        color = if (isLowConfidence) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        trackColor = Color(0xFF444444)
-                    )
                     Text(
-                        "$confidencePercent%",
-                        style = MaterialTheme.typography.labelSmall,
+                        "Results",
+                        style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
-                        modifier = Modifier.width(40.dp)
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 20.dp)
                     )
-                }
-                
-                // Low confidence warning
-                if (isLowConfidence) {
+
+                    // Amylose Class Card
+                    ResultDataCard(label = "Amylose class", value = amyloseClass)
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Confidence Score Card
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        color = Color(0xFF332222),
-                        shape = RoundedCornerShape(4.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFF333333))
                     ) {
-                        Text(
-                            "⚠ Low confidence (${confidencePercent}%). Consider retaking.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFFF8A8A),
-                            modifier = Modifier.padding(8.dp)
-                        )
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                "Confidence score",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.Gray
+                            )
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = "$confidencePercent",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "/100",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.Gray,
+                                    modifier = Modifier.padding(bottom = 4.dp, start = 2.dp)
+                                )
+                            }
+                            
+                            Spacer(Modifier.height(8.dp))
+                            
+                            LinearProgressIndicator(
+                                progress = { confidenceScore.toFloat() },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp),
+                                color = barColor,
+                                trackColor = Color(0xFF333333),
+                                strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
+
+                            if (isLowConfidence) {
+                                Text(
+                                    "Below 85 — will be flagged for server review",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFFFC107).copy(alpha = 0.8f),
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
                     }
-                }
-            }
-        }
-        
-        // Variety and grain count card
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-            color = Color(0xFF222222),
-            shape = RoundedCornerShape(8.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Variety",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.LightGray
-                        )
-                        Text(
-                            variety,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                    
-                    if (grainCount > 0) {
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            modifier = Modifier.weight(1f)
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Variety Card
+                    ResultDataCard(label = "Variety", value = variety)
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Grain Count Card
+                    ResultDataCard(label = "Grain count", value = "$grainCount")
+
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.height(32.dp))
+
+                    // Buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Button(
+                            onClick = onRetake,
+                            modifier = Modifier.weight(1f).height(64.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF444444),
+                                contentColor = Color.White
+                            )
                         ) {
-                            Text(
-                                "Grains Detected",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.LightGray
+                            Text("Retake", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        }
+
+                        Button(
+                            onClick = onSubmit,
+                            modifier = Modifier.weight(1f).height(64.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF444444),
+                                contentColor = Color.White
                             )
-                            Text(
-                                "$grainCount",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
+                        ) {
+                            Text("Submit", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         }
                     }
                 }
             }
-        }
-        
-        Spacer(modifier = Modifier.weight(1f))
-        
-        // Buttons
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedButton(
-                onClick = onRetake,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = Color.White
-                ),
-                border = BorderStroke(
-                    1.dp,
-                    Color.Gray
-                )
-            ) {
-                Text("Retake")
-            }
             
-            Button(
-                onClick = onSubmit,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            ) {
-                Text("Submit", color = Color.White)
-            }
+            Spacer(Modifier.height(64.dp))
         }
+    }
+}
+
+@Composable
+fun ResultDataCard(label: String, value: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, Color(0xFF333333))
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.Gray
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun ResultScreenNormalPreview() {
+    MaterialTheme {
+        ResultScreen(
+            amyloseClass = "Medium",
+            confidenceScore = 0.91,
+            variety = "NSIC Rc 222",
+            grainCount = 48,
+            onRetake = {},
+            onSubmit = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun ResultScreenFlaggedPreview() {
+    MaterialTheme {
+        ResultScreen(
+            amyloseClass = "Waxy",
+            confidenceScore = 0.72,
+            variety = "NSIC Rc 160",
+            grainCount = 31,
+            onRetake = {},
+            onSubmit = {}
+        )
     }
 }
