@@ -17,6 +17,13 @@ import com.amylens.mobile.m1.data_handoff.AnalysisSessionPayload
 import com.amylens.mobile.m1.qr_and_device_setup.CameraCaptureScreen
 import com.amylens.mobile.m1.validation.ValidationLoadingScreen
 import com.amylens.mobile.m1.data_handoff.SegmentationLoadingScreen
+import com.amylens.mobile.m2.metadata_input.MetadataSelectionScreen
+import com.amylens.mobile.m2.metadata_input.MetadataSelectionInput
+import com.amylens.mobile.m2.classification_loading.ClassificationLoadingScreen
+import com.amylens.mobile.m2.result_display.ResultDisplayScreen
+import com.amylens.mobile.m2.session_submission.SessionSubmissionScreen
+import com.amylens.mobile.m2.data_submission.SessionRequest
+import java.time.Instant
 
 class MainActivity : ComponentActivity() {
 
@@ -44,6 +51,14 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             var currentScreen by remember { mutableStateOf(startScreen) }
             var sessionPayload by remember { mutableStateOf<AnalysisSessionPayload?>(null) }
+            
+            // Module 2 state tracking
+            var metadata by remember { mutableStateOf<MetadataSelectionInput?>(null) }
+            var classificationConfidence by remember { mutableStateOf(0.0) }
+            var amyloseClass by remember { mutableStateOf("") }
+            var classificationPixelArray by remember { mutableStateOf(DoubleArray(0)) }
+            var resultVariety by remember { mutableStateOf("") }
+            var resultGrainCount by remember { mutableStateOf(0) }
 
             when (currentScreen) {
 
@@ -86,7 +101,65 @@ class MainActivity : ComponentActivity() {
 
                 // ── Module 2 flow ───────────────────────────────────────────
                 "metadata" -> {
-                    // TODO feat(module_2): wire MetadataSelectionScreen Composable here
+                    MetadataSelectionScreen(
+                        onRunClassifier = { metadataInput ->
+                            metadata = metadataInput
+                            resultVariety = metadataInput.variety
+                            // TODO: Get pixel array from segmentation payload
+                            currentScreen = "classification_loading"
+                        }
+                    )
+                }
+                
+                "classification_loading" -> {
+                    ClassificationLoadingScreen(
+                        pixelArray = classificationPixelArray,
+                        onClassificationComplete = { confidence, amyloseClassResult ->
+                            classificationConfidence = confidence
+                            amyloseClass = amyloseClassResult
+                            currentScreen = "result_display"
+                        },
+                        onError = { error ->
+                            // Show error and go back to metadata
+                            currentScreen = "metadata"
+                        }
+                    )
+                }
+                
+                "result_display" -> {
+                    ResultDisplayScreen(
+                        amyloseClass = amyloseClass,
+                        confidenceScore = classificationConfidence,
+                        variety = resultVariety,
+                        grainCount = resultGrainCount,
+                        onRetake = { currentScreen = "camera_capture" },
+                        onSubmit = { currentScreen = "session_submission" }
+                    )
+                }
+                
+                "session_submission" -> {
+                    val sessionRequest = metadata?.let {
+                        SessionRequest(
+                            deviceSsaid = ServerConfigRepository.getSsaid(this@MainActivity),
+                            userName = it.researcherName,
+                            variety = it.variety,
+                            amyloseClass = amyloseClass,
+                            confidenceScore = classificationConfidence,
+                            capturedAt = Instant.now().toString(),
+                            submittedAt = Instant.now().toString(),
+                            trialStage = it.trialStage,
+                            season = it.season,
+                            imageHash = sessionPayload?.imageHash ?: ""
+                        )
+                    }
+                    
+                    if (sessionRequest != null) {
+                        SessionSubmissionScreen(
+                            sessionRequest = sessionRequest,
+                            onSuccess = { currentScreen = "new_session" },
+                            onRetry = { currentScreen = "result_display" }
+                        )
+                    }
                 }
             }
         }

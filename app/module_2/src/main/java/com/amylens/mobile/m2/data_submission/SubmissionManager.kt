@@ -1,53 +1,46 @@
 package com.amylens.mobile.m2.data_submission
 
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
-import retrofit2.http.Body
-import retrofit2.http.POST
-import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
+import android.content.Context
+import com.amylens.mobile.m1.qr_and_device_setup.ServerConfigRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * SubmissionManager - Telemetry sync client ingestion and network submission
+ * SubmissionManager - Session submission client
  * MOB-008: Telemetry Sync Client Ingestion Stream
  *
- * Serializes the unified AnalysisSession data envelope into an outbound HTTP network body.
- * Handles JSON serialization with strict field naming and precision constraints:
- * - sessionId, researcherId, metricConfidence, classificationLabel, timestamp
- * - metricConfidence preserves double precision (not truncated)
- * - timestamp follows exact UTC pattern: yyyy-MM-dd'T'HH:mm:ss.SSS'Z'
- * - HTTP 400 errors are caught and converted to UI validation states
+ * Submits the unified AnalysisSession data envelope to the backend.
+ * Handles JSON serialization with exact field mapping to SessionRequest.
  */
-class SubmissionManager {
-
-    // Retrofit interface for API calls
-    private lateinit var apiService: AnalysisSessionApi
-
-    // Gson instance for general use (not used for AnalysisSession serialization due to precision requirements)
-    private val gson: Gson = GsonBuilder()
-        .setPrettyPrinting()
-        .setLenient()
-        .create()
-
+class SubmissionManager(private val context: Context) {
+    
     private val utcFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
         .withZone(ZoneId.of("UTC"))
-
-    companion object {
-        private const val BASE_URL = "https://api.amylens.mobile/v1/"  // Placeholder URL
+    
+    suspend fun submitSession(request: SessionRequest): Result<SessionResponse> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val baseUrl = ServerConfigRepository.getHostUrl(context)
+                    ?: throw IllegalStateException("No host URL configured")
+                
+                val apiService = ApiClientFactory.createApiService(baseUrl)
+                val response = apiService.submitSession(request)
+                
+                Result.success(response)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
     }
-
-    init {
-        initializeRetrofitClient()
+    
+    fun formatTimestamp(instant: Instant = Instant.now()): String {
+        return instant.atZone(ZoneId.of("UTC"))
+            .format(utcFormatter)
     }
-
-    /**
-     * Initialize Retrofit HTTP client with OkHttp configuration
-     * Sets up logging interceptor for debugging and proper serialization
+}
      */
     private fun initializeRetrofitClient() {
         // Configure HTTP logging interceptor
