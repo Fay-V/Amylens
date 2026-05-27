@@ -1,8 +1,11 @@
 package com.amylens.mobile.m2.metadata_input
 
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -12,20 +15,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import android.content.Context
+import androidx.compose.ui.unit.sp
 import com.amylens.mobile.m1.qr_and_device_setup.ServerConfigRepository
 import com.amylens.mobile.m2.data_submission.ApiClientFactory
 import kotlinx.coroutines.launch
 
+import androidx.compose.ui.tooling.preview.Preview
+
 /**
  * MetadataSelectionScreen - Jetpack Compose UI for researcher metadata capture
- * MOB-006: Researcher Metadata Profile Mapping
- *
- * Manages user data capture fields that enrich the ongoing AnalysisSession.
- * Form submissions are locked programmatically unless valid option entries are selected.
+ * Matches the visual specification for card-based dark UI with field validation.
  */
+@Preview
+@Composable
+fun MetadataSelectionScreenPreview() {
+    MaterialTheme {
+        MetadataSelectionContent(
+            researchers = listOf("Juan Dela Cruz", "Maria Clara"),
+            varieties = listOf("NSIC Rc 222", "IR64"),
+            trialStages = listOf("Vegetative", "Reproductive", "Mature"),
+            seasons = listOf("Dry Season 2025", "Wet Season 2025"),
+            isLoading = false,
+            isOfflineMode = false,
+            onRunClassifier = {}
+        )
+    }
+}
+
 @Composable
 fun MetadataSelectionScreen(
     onRunClassifier: (metadata: MetadataSelectionInput) -> Unit
@@ -33,30 +52,22 @@ fun MetadataSelectionScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     
-    // Form state
-    var selectedResearcher by remember { mutableStateOf<String?>(null) }
-    var selectedVariety by remember { mutableStateOf<String?>(null) }
-    var selectedTrialStage by remember { mutableStateOf<String?>(null) }
-    var selectedSeason by remember { mutableStateOf<String?>(null) }
-    
-    // Data loading state
+    // UI state
     var researchers by remember { mutableStateOf<List<String>>(emptyList()) }
     var varieties by remember { mutableStateOf<List<String>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isOfflineMode by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
     
-    // Fixed options
-    val trialStages = listOf("Vegetative", "Reproductive", "Mature")
-    val seasons = listOf("Dry Season 2025", "Wet Season 2025")
+    // Fixed options per spec
+    val trialStages = listOf("OYT", "PYT", "MET", "NCT")
+    val seasons = listOf("Dry", "Wet")
     
-    // Load data on mount
+    // Load data
     LaunchedEffect(Unit) {
         scope.launch {
             try {
                 val baseUrl = ServerConfigRepository.getHostUrl(context) ?: "http://10.0.2.2:8080"
                 val ssaid = ServerConfigRepository.getSsaid(context)
-                
                 val apiService = ApiClientFactory.createApiService(baseUrl)
                 
                 val usersResponse = apiService.getDeviceUsers(ssaid)
@@ -65,147 +76,196 @@ fun MetadataSelectionScreen(
                 researchers = usersResponse.users
                 varieties = varietiesResponse.varieties
                 
-                // Cache the results
-                cacheOptions(context, usersResponse.users, varietiesResponse.varieties)
-                
+                cacheOptions(context, researchers, varieties)
                 isLoading = false
-                isOfflineMode = false
-                errorMessage = null
             } catch (e: Exception) {
-                // Fallback to cached data
-                loadCachedOptions(context) { (cachedResearchers, cachedVarieties) ->
-                    researchers = cachedResearchers
-                    varieties = cachedVarieties
+                loadCachedOptions(context) { (cachedRes, cachedVar) ->
+                    researchers = cachedRes
+                    varieties = cachedVar
                 }
-                isLoading = false
                 isOfflineMode = true
-                errorMessage = "Using cached data"
+                isLoading = false
             }
         }
     }
     
-    // Validate form
-    val isFormValid = selectedResearcher != null &&
-            selectedVariety != null &&
-            selectedTrialStage != null &&
-            selectedSeason != null
-    
-    Column(
+    MetadataSelectionContent(
+        researchers = researchers,
+        varieties = varieties,
+        trialStages = trialStages,
+        seasons = seasons,
+        isLoading = isLoading,
+        isOfflineMode = isOfflineMode,
+        onRunClassifier = onRunClassifier
+    )
+}
+
+@Composable
+fun MetadataSelectionContent(
+    researchers: List<String>,
+    varieties: List<String>,
+    trialStages: List<String>,
+    seasons: List<String>,
+    isLoading: Boolean,
+    isOfflineMode: Boolean,
+    onRunClassifier: (metadata: MetadataSelectionInput) -> Unit
+) {
+    // Form state
+    var selectedResearcher by remember { mutableStateOf<String?>(null) }
+    var selectedVariety by remember { mutableStateOf<String?>(null) }
+    var selectedTrialStage by remember { mutableStateOf<String?>(null) }
+    var selectedSeason by remember { mutableStateOf<String?>(null) }
+
+    val isFormValid = selectedResearcher != null && selectedVariety != null &&
+            selectedTrialStage != null && selectedSeason != null
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Top
     ) {
-        // Header
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
         ) {
-            Text(
-                "New Session",
-                style = MaterialTheme.typography.headlineSmall,
-                color = Color.White
-            )
-            
-            if (isOfflineMode) {
-                Surface(
-                    color = Color(0xFFFFEB3B),
-                    shape = RoundedCornerShape(4.dp),
-                    modifier = Modifier.padding(start = 8.dp)
-                ) {
-                    Text(
-                        "Offline - using cached data",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.Black,
-                        modifier = Modifier.padding(6.dp, 3.dp)
-                    )
-                }
-            }
-        }
-        
-        if (isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp),
-                contentAlignment = Alignment.Center
+            // Top App Bar Area
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                CircularProgressIndicator(color = Color.White)
-            }
-        } else {
-            // Researcher Name field
-            MetadataInputField(
-                label = "Researcher Name",
-                selectedValue = selectedResearcher,
-                options = researchers,
-                onSelected = { selectedResearcher = it },
-                hasError = selectedResearcher == null,
-                errorMessage = if (selectedResearcher == null) "Required — select a researcher" else null,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-            
-            // Rice Variety field
-            MetadataInputField(
-                label = "Rice Variety",
-                selectedValue = selectedVariety,
-                options = varieties,
-                onSelected = { selectedVariety = it },
-                hasError = selectedVariety == null,
-                errorMessage = if (selectedVariety == null) "Required — select a variety" else null,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-            
-            // Trial Stage field
-            MetadataInputField(
-                label = "Trial Stage",
-                selectedValue = selectedTrialStage,
-                options = trialStages,
-                onSelected = { selectedTrialStage = it },
-                hasError = selectedTrialStage == null,
-                errorMessage = if (selectedTrialStage == null) "Required — select a trial stage" else null,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-            
-            // Season field
-            MetadataInputField(
-                label = "Season",
-                selectedValue = selectedSeason,
-                options = seasons,
-                onSelected = { selectedSeason = it },
-                hasError = selectedSeason == null,
-                errorMessage = if (selectedSeason == null) "Required — select a season" else null,
-                modifier = Modifier.padding(bottom = 32.dp)
-            )
-            
-            // Run Classifier button
-            Button(
-                onClick = {
-                    if (isFormValid) {
-                        onRunClassifier(
-                            MetadataSelectionInput(
-                                researcherName = selectedResearcher!!,
-                                variety = selectedVariety!!,
-                                trialStage = selectedTrialStage!!,
-                                season = selectedSeason!!
-                            )
-                        )
-                    }
-                },
-                enabled = isFormValid,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFormValid) MaterialTheme.colorScheme.primary else Color.Gray,
-                    disabledContainerColor = Color.Gray
+                Box(
+                    modifier = Modifier.size(12.dp).background(Color.Gray, RoundedCornerShape(50))
                 )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "AmyLens",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Main Card Container
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFF1E1E1E), // Dark card background
+                shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Run Classifier", color = Color.White)
+                Column(
+                    modifier = Modifier.padding(20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "New Session",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                        
+                        if (isOfflineMode) {
+                            Surface(
+                                color = Color(0xFF423B00),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    "Offline — using cached data",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFFFEB3B),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+
+                    if (isLoading) {
+                        Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Color.White)
+                        }
+                    } else {
+                        MetadataInputField(
+                            label = "Researcher Name",
+                            placeholder = "Select name...",
+                            selectedValue = selectedResearcher,
+                            options = researchers,
+                            onSelected = { selectedResearcher = it },
+                            errorMessage = if (selectedResearcher == null) "Required — select a researcher" else null
+                        )
+
+                        Spacer(Modifier.height(16.dp))
+
+                        MetadataInputField(
+                            label = "Rice Variety",
+                            placeholder = "Select variety...",
+                            selectedValue = selectedVariety,
+                            options = varieties,
+                            onSelected = { selectedVariety = it },
+                            errorMessage = if (selectedVariety == null) "Required — select a variety" else null
+                        )
+
+                        Spacer(Modifier.height(16.dp))
+
+                        MetadataInputField(
+                            label = "Trial Stage",
+                            placeholder = "Select stage...",
+                            selectedValue = selectedTrialStage,
+                            options = trialStages,
+                            onSelected = { selectedTrialStage = it }
+                        )
+
+                        Spacer(Modifier.height(16.dp))
+
+                        MetadataInputField(
+                            label = "Season",
+                            placeholder = "Select season...",
+                            selectedValue = selectedSeason,
+                            options = seasons,
+                            onSelected = { selectedSeason = it }
+                        )
+
+                        Spacer(Modifier.height(32.dp))
+
+                        Button(
+                            onClick = {
+                                if (isFormValid) {
+                                    onRunClassifier(
+                                        MetadataSelectionInput(
+                                            researcherName = selectedResearcher!!,
+                                            variety = selectedVariety!!,
+                                            trialStage = selectedTrialStage!!,
+                                            season = selectedSeason!!
+                                        )
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isFormValid) Color(0xFF444444) else Color(0xFF2A2A2A),
+                                contentColor = if (isFormValid) Color.White else Color.Gray
+                            ),
+                            enabled = isFormValid
+                        ) {
+                            Text(
+                                "Run Classifier",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -214,50 +274,45 @@ fun MetadataSelectionScreen(
 @Composable
 fun MetadataInputField(
     label: String,
+    placeholder: String,
     selectedValue: String?,
     options: List<String>,
     onSelected: (String) -> Unit,
-    hasError: Boolean = false,
-    errorMessage: String? = null,
-    modifier: Modifier = Modifier
+    errorMessage: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
-    
-    Column(modifier = modifier.fillMaxWidth()) {
-        // Label
+    val isError = errorMessage != null && selectedValue == null
+
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             label,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.LightGray,
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.Gray,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        
-        // Dropdown
+
         Box {
-            OutlinedButton(
+            Surface(
                 onClick = { expanded = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = Color.White
-                ),
-                border = androidx.compose.material3.BorderStroke(
+                    .height(56.dp),
+                color = Color.Black,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(
                     1.dp,
-                    if (hasError) MaterialTheme.colorScheme.error else Color.Gray
+                    if (isError) Color(0xFFCF6679) else Color(0xFF333333)
                 )
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = selectedValue ?: "Select ${label.lowercase()}...",
+                        text = selectedValue ?: placeholder,
                         color = if (selectedValue != null) Color.White else Color.Gray,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -269,39 +324,32 @@ fun MetadataInputField(
                     )
                 }
             }
-            
+
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .background(Color(0xFF222222))
+                    .fillMaxWidth(0.85f)
+                    .background(Color(0xFF2A2A2A))
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                option,
-                                color = Color.White
-                            )
-                        },
+                        text = { Text(option, color = Color.White) },
                         onClick = {
                             onSelected(option)
                             expanded = false
-                        },
-                        modifier = Modifier.background(Color(0xFF222222))
+                        }
                     )
                 }
             }
         }
-        
-        // Error message
-        if (hasError && errorMessage != null) {
+
+        if (isError) {
             Text(
-                errorMessage,
+                text = errorMessage,
+                color = Color(0xFFCF6679),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 6.dp)
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
             )
         }
     }
@@ -314,74 +362,18 @@ data class MetadataSelectionInput(
     val season: String
 )
 
-private fun cacheOptions(
-    context: Context,
-    researchers: List<String>,
-    varieties: List<String>
-) {
-    val prefs = context.getSharedPreferences("amylens_metadata_cache", Context.MODE_PRIVATE)
+private fun cacheOptions(context: Context, res: List<String>, vars: List<String>) {
+    val prefs = context.getSharedPreferences("amylens_cache", Context.MODE_PRIVATE)
     prefs.edit().apply {
-        putString("researchers", researchers.joinToString("|"))
-        putString("varieties", varieties.joinToString("|"))
-        putLong("cache_time", System.currentTimeMillis())
+        putString("res", res.joinToString("|"))
+        putString("vars", vars.joinToString("|"))
         apply()
     }
 }
 
-private fun loadCachedOptions(
-    context: Context,
-    callback: (Pair<List<String>, List<String>>) -> Unit
-) {
-    val prefs = context.getSharedPreferences("amylens_metadata_cache", Context.MODE_PRIVATE)
-    val researchers = prefs.getString("researchers", "")?.split("|")?.filter { it.isNotEmpty() } ?: emptyList()
-    val varieties = prefs.getString("varieties", "")?.split("|")?.filter { it.isNotEmpty() } ?: emptyList()
-    callback(Pair(researchers, varieties))
-}
-
-        }
-
-        // Validate institutional affiliation (not empty/null and not whitespace-only)
-        if (institutionalAffiliation.isNullOrBlank()) {
-            return false
-        }
-
-        // Validate study code
-        if (studyCode.isNullOrEmpty()) {
-            return false
-        }
-
-        // All validations passed
-        return true
-    }
-
-    /**
-     * Get current form state for debugging or UI binding
-     */
-    fun getFormState(): FormState {
-        return FormState(
-            researcherType = researcherType,
-            institutionalAffiliation = institutionalAffiliation,
-            studyCode = studyCode,
-            isValid = isSubmissionEnabled()
-        )
-    }
-
-    /**
-     * Reset form to initial state
-     */
-    fun resetForm() {
-        researcherType = null
-        institutionalAffiliation = null
-        studyCode = null
-    }
-
-    /**
-     * Data class representing form state
-     */
-    data class FormState(
-        val researcherType: String?,
-        val institutionalAffiliation: String?,
-        val studyCode: String?,
-        val isValid: Boolean
-    )
+private fun loadCachedOptions(context: Context, callback: (Pair<List<String>, List<String>>) -> Unit) {
+    val prefs = context.getSharedPreferences("amylens_cache", Context.MODE_PRIVATE)
+    val res = prefs.getString("res", "")?.split("|")?.filter { it.isNotEmpty() } ?: emptyList()
+    val vars = prefs.getString("vars", "")?.split("|")?.filter { it.isNotEmpty() } ?: emptyList()
+    callback(Pair(res, vars))
 }

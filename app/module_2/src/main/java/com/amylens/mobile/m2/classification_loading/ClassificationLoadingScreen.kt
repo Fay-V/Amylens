@@ -20,9 +20,9 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun ClassificationLoadingScreen(
-    pixelArray: DoubleArray = DoubleArray(0),
+    pixelArray: IntArray = IntArray(0),
     onClassificationComplete: (confidence: Double, amyloseClass: String) -> Unit,
-    onError: (errorMessage: String) -> Unit
+    onError: (errorMessage: String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -32,7 +32,9 @@ fun ClassificationLoadingScreen(
         scope.launch {
             try {
                 val classifier = BlueChannelClassifier()
-                val confidenceScore = classifier.processPixelArray(pixelArray)
+                // Convert IntArray to DoubleArray for classifier
+                val doubleArray = pixelArray.map { it.toDouble() / 255.0 }.toDoubleArray()
+                val confidenceScore = classifier.processPixelArray(doubleArray)
                 
                 // Map confidence score to amylose class
                 val amyloseClass = mapConfidenceToAmyloseClass(confidenceScore)

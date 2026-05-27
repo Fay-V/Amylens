@@ -23,6 +23,7 @@ import com.amylens.mobile.m2.classification_loading.ClassificationLoadingScreen
 import com.amylens.mobile.m2.result_display.ResultDisplayScreen
 import com.amylens.mobile.m2.session_submission.SessionSubmissionScreen
 import com.amylens.mobile.m2.data_submission.SessionRequest
+import com.amylens.mobile.m2.offline_queue.OfflineQueueScreen
 import java.time.Instant
 
 class MainActivity : ComponentActivity() {
@@ -56,7 +57,7 @@ class MainActivity : ComponentActivity() {
             var metadata by remember { mutableStateOf<MetadataSelectionInput?>(null) }
             var classificationConfidence by remember { mutableStateOf(0.0) }
             var amyloseClass by remember { mutableStateOf("") }
-            var classificationPixelArray by remember { mutableStateOf(DoubleArray(0)) }
+            var classificationPixelArray by remember { mutableStateOf(IntArray(0)) }
             var resultVariety by remember { mutableStateOf("") }
             var resultGrainCount by remember { mutableStateOf(0) }
 
@@ -92,10 +93,23 @@ class MainActivity : ComponentActivity() {
                 "segmentation_loading" -> SegmentationLoadingScreen(
                     onSegmentationComplete = { currentScreen = "segmentation" }
                 )
-                "segmentation" -> sessionPayload?.let { payload ->
+                "segmentation" -> {
+                    // Mock payload if null for testing
+                    val payload = sessionPayload ?: AnalysisSessionPayload(
+                        sessionId = "mock-id",
+                        rawImageWidth = 100,
+                        rawImageHeight = 100,
+                        processedPixelArray = IntArray(100) { 128 },
+                        calculatedConfidence = 0.95
+                    )
+                    
                     SegmentationResultView(
                         payload        = payload,
-                        onHandoffReady = { currentScreen = "metadata" }
+                        onHandoffReady = { 
+                            classificationPixelArray = payload.processedPixelArray
+                            resultGrainCount = 42 // Mock grain count
+                            currentScreen = "metadata" 
+                        }
                     )
                 }
 
@@ -105,7 +119,6 @@ class MainActivity : ComponentActivity() {
                         onRunClassifier = { metadataInput ->
                             metadata = metadataInput
                             resultVariety = metadataInput.variety
-                            // TODO: Get pixel array from segmentation payload
                             currentScreen = "classification_loading"
                         }
                     )
@@ -120,7 +133,7 @@ class MainActivity : ComponentActivity() {
                             currentScreen = "result_display"
                         },
                         onError = { error ->
-                            // Show error and go back to metadata
+                            // In a real app we'd show a Snackbar
                             currentScreen = "metadata"
                         }
                     )
@@ -149,7 +162,7 @@ class MainActivity : ComponentActivity() {
                             submittedAt = Instant.now().toString(),
                             trialStage = it.trialStage,
                             season = it.season,
-                            imageHash = sessionPayload?.imageHash ?: ""
+                            imageHash = sessionPayload?.sessionId ?: "mock-hash"
                         )
                     }
                     
@@ -160,6 +173,14 @@ class MainActivity : ComponentActivity() {
                             onRetry = { currentScreen = "result_display" }
                         )
                     }
+                }
+                
+                "offline_queue" -> {
+                    OfflineQueueScreen(
+                        pendingSessions = emptyList(), // TODO: Persistent storage
+                        onRetryAll = { /* TODO */ },
+                        onBack = { currentScreen = "new_session" }
+                    )
                 }
             }
         }

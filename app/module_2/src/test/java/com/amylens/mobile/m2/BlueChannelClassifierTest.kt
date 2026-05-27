@@ -1,4 +1,4 @@
-package com.amylens.mobile.m2.blue_channel_processing
+package com.amylens.mobile.m2
 
 import org.junit.Test
 import org.junit.Before

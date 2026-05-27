@@ -1,6 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
-    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.compose") version "2.1.20"
 }
 android {
     namespace = "com.amylens.mobile.m1"

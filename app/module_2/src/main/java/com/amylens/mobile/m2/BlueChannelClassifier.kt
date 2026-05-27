@@ -1,4 +1,4 @@
-package com.amylens.mobile.m2.blue_channel_processing
+package com.amylens.mobile.m2
 
 /**
  * BlueChannelClassifier - Blue-channel (b^*) extraction and iterative aggregation
