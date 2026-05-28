@@ -13,10 +13,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+/**
+ * CameraPreviewView - Generic wrapper for CameraX preview and image analysis.
+ * Used for QR scanning and potentially other computer vision tasks.
+ */
 @Composable
 fun CameraPreviewView(
     modifier: Modifier = Modifier,
-    onHostUrlScanned: (String) -> Unit
+    onQrCodeScanned: (String) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -39,7 +43,7 @@ fun CameraPreviewView(
                     .also {
                         it.setAnalyzer(
                             ContextCompat.getMainExecutor(context),
-                            QRCodeAnalyzer(onHostUrlScanned)
+                            QRCodeAnalyzer(onQrCodeScanned)
                         )
                     }
 

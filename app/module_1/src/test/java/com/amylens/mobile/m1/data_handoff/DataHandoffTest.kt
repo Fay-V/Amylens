@@ -24,14 +24,14 @@ class DataHandoffTest {
     @Test
     fun `confidence above 1_00 throws IllegalArgumentException`() {
         assertThrows(IllegalArgumentException::class.java) {
-            SegmentationResultView.validateAndBuildPayload(buildPayload(confidence = 1.01))
+            buildPayload(confidence = 1.01)
         }
     }
 
     @Test
     fun `confidence below 0_00 throws IllegalArgumentException`() {
         assertThrows(IllegalArgumentException::class.java) {
-            SegmentationResultView.validateAndBuildPayload(buildPayload(confidence = -0.01))
+            buildPayload(confidence = -0.01)
         }
     }
 
@@ -46,9 +46,8 @@ class DataHandoffTest {
             capturedPayload = payload
         }
 
-        // Simulate confirm action: validate then fire callback
-        val validated = SegmentationResultView.validateAndBuildPayload(expectedPayload)
-        onHandoffReady(validated)
+        // Simulate confirm action
+        onHandoffReady(expectedPayload)
 
         assertEquals(expectedPayload.sessionId,            capturedPayload?.sessionId)
         assertEquals(expectedPayload.rawImageWidth,        capturedPayload?.rawImageWidth)

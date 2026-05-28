@@ -35,7 +35,7 @@ class SubmissionManager(private val context: Context? = null) {
                 val baseUrl = ServerConfigRepository.getHostUrl(ctx)
                     ?: throw IllegalStateException("No host URL configured")
                 
-                val apiService = ApiClientFactory.createApiService(baseUrl)
+                val apiService = ApiClientFactory.createApiService(ctx, baseUrl)
                 val response = apiService.submitSession(request)
                 
                 Result.success(response)

@@ -7,6 +7,12 @@ data class AnalysisSessionPayload(
     val processedPixelArray: IntArray,
     val calculatedConfidence: Double // Range: 0.00 to 1.00
 ) {
+    init {
+        require(calculatedConfidence in 0.0..1.0) {
+            "calculatedConfidence must be in range 0.00–1.00, got $calculatedConfidence"
+        }
+    }
+
     // IntArray doesn't get structural equals/hashCode from data class — override explicitly
     // so payload comparisons in tests and downstream code behave correctly.
     override fun equals(other: Any?): Boolean {

@@ -21,13 +21,21 @@ private val AccentRed   = Color(0xFFCF6679)
 private val TextPrimary = Color(0xFFEEEEEE)
 private val TextMuted   = Color(0xFF888888)
 
+/**
+ * Renders a card summarising image quality checks.
+ *
+ * Metric rows reflect the ordered error codes emitted by [ImageValidator]:
+ *   TOO_DARK, TOO_BRIGHT → Brightness fail
+ *   BLURRY               → Sharpness fail   (Grain check skipped when image is blurry)
+ *   NO_GRAINS            → Grain fail        (only reachable after Brightness + Sharpness pass)
+ */
 @Composable
 fun ValidationFeedbackView(
     errors: List<String>,
     onProceed: () -> Unit = {},
     onRetry: () -> Unit = {}
 ) {
-    val accepted = errors.isEmpty()
+    val accepted        = errors.isEmpty()
     val rejectionReason = errors.toRejectionReason()
 
     Box(
@@ -39,7 +47,7 @@ fun ValidationFeedbackView(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape  = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(containerColor = BgCard)
         ) {
             Column(
@@ -47,10 +55,10 @@ fun ValidationFeedbackView(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = if (accepted) "Image accepted" else "Image rejected",
-                    color = if (accepted) AccentGreen else AccentRed,
+                    text       = if (accepted) "Image accepted" else "Image rejected",
+                    color      = if (accepted) AccentGreen else AccentRed,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp
+                    fontSize   = 16.sp
                 )
                 if (accepted) {
                     Text(text = "Image passes all quality checks.", color = TextMuted, fontSize = 13.sp)
@@ -60,43 +68,44 @@ fun ValidationFeedbackView(
 
                 Spacer(Modifier.height(4.dp))
 
+                val brightnessError = errors.contains("TOO_DARK") || errors.contains("TOO_BRIGHT")
+                val blurryError     = errors.contains("BLURRY")
+
                 MetricRow(
                     label  = "Brightness",
-                    status = when {
-                        errors.contains("TOO_DARK") || errors.contains("TOO_BRIGHT") -> MetricStatus.FAIL
-                        else -> MetricStatus.PASS
-                    }
+                    status = if (brightnessError) MetricStatus.FAIL else MetricStatus.PASS
                 )
                 MetricRow(
                     label  = "Sharpness",
                     status = when {
-                        errors.contains("BLURRY") -> MetricStatus.FAIL
-                        accepted                  -> MetricStatus.PASS
-                        else                      -> MetricStatus.SKIPPED
+                        blurryError     -> MetricStatus.FAIL
+                        // Brightness failure means sharpness was never reached
+                        brightnessError -> MetricStatus.SKIPPED
+                        else            -> MetricStatus.PASS
                     }
                 )
                 MetricRow(
                     label  = "Grain presence",
                     status = when {
-                        errors.contains("NO_GRAINS")                                 -> MetricStatus.FAIL
-                        errors.contains("TOO_DARK") || errors.contains("TOO_BRIGHT") -> MetricStatus.SKIPPED
-                        errors.contains("BLURRY")                                    -> MetricStatus.SKIPPED
-                        else                                                          -> MetricStatus.PASS
+                        errors.contains("NO_GRAINS")          -> MetricStatus.FAIL
+                        // Upstream failure means grain check was never reached
+                        brightnessError || blurryError        -> MetricStatus.SKIPPED
+                        else                                  -> MetricStatus.PASS
                     }
                 )
 
                 Spacer(Modifier.height(4.dp))
 
                 Button(
-                    onClick = if (accepted) onProceed else onRetry,
+                    onClick  = if (accepted) onProceed else onRetry,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
+                    shape    = RoundedCornerShape(8.dp),
+                    colors   = ButtonDefaults.buttonColors(
                         containerColor = if (accepted) AccentGreen else BgChip
                     )
                 ) {
                     Text(
-                        text = if (accepted) "Proceed to classification" else "Try another image",
+                        text  = if (accepted) "Proceed to classification" else "Try another image",
                         color = TextPrimary
                     )
                 }
@@ -110,9 +119,9 @@ private enum class MetricStatus { PASS, FAIL, SKIPPED }
 @Composable
 private fun MetricRow(label: String, status: MetricStatus) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier            = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        verticalAlignment   = androidx.compose.ui.Alignment.CenterVertically
     ) {
         Text(text = label, color = TextMuted, fontSize = 13.sp)
         StatusChip(status)
@@ -136,20 +145,18 @@ private fun StatusChip(status: MetricStatus) {
 }
 
 private fun List<String>.toRejectionReason(): String = when {
-    contains("BLURRY")     -> "BLURRY - image is out of focus"
-    contains("TOO_DARK")   -> "TOO_DARK - image is underexposed"
-    contains("TOO_BRIGHT") -> "TOO_BRIGHT - image is overexposed"
-    contains("NO_GRAINS")  -> "NO_GRAINS - no grains detected"
+    contains("TOO_DARK")   -> "TOO_DARK – image is underexposed"
+    contains("TOO_BRIGHT") -> "TOO_BRIGHT – image is overexposed"
+    contains("BLURRY")     -> "BLURRY – image is out of focus"
+    contains("NO_GRAINS")  -> "NO_GRAINS – no grains detected"
     else                   -> "Unknown validation failure"
 }
+
+// ── Previews ──────────────────────────────────────────────────────────────────
 
 @Preview(showBackground = true, backgroundColor = 0xFF121212, name = "Accepted", showSystemUi = true, device = Devices.PIXEL_5)
 @Composable
 private fun PreviewAccepted() { ValidationFeedbackView(errors = emptyList()) }
-
-@Preview(showBackground = true, backgroundColor = 0xFF121212, name = "Rejected – Blurry", showSystemUi = true, device = Devices.PIXEL_5)
-@Composable
-private fun PreviewBlurry() { ValidationFeedbackView(errors = listOf("BLURRY")) }
 
 @Preview(showBackground = true, backgroundColor = 0xFF121212, name = "Rejected – Too Dark", showSystemUi = true, device = Devices.PIXEL_5)
 @Composable
@@ -158,6 +165,10 @@ private fun PreviewTooDark() { ValidationFeedbackView(errors = listOf("TOO_DARK"
 @Preview(showBackground = true, backgroundColor = 0xFF121212, name = "Rejected – Too Bright", showSystemUi = true, device = Devices.PIXEL_5)
 @Composable
 private fun PreviewTooBright() { ValidationFeedbackView(errors = listOf("TOO_BRIGHT")) }
+
+@Preview(showBackground = true, backgroundColor = 0xFF121212, name = "Rejected – Blurry", showSystemUi = true, device = Devices.PIXEL_5)
+@Composable
+private fun PreviewBlurry() { ValidationFeedbackView(errors = listOf("BLURRY")) }
 
 @Preview(showBackground = true, backgroundColor = 0xFF121212, name = "Rejected – No Grains", showSystemUi = true, device = Devices.PIXEL_5)
 @Composable

@@ -10,14 +10,12 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 
+import okhttp3.logging.HttpLoggingInterceptor
+
 /**
  * Thin HTTP client for the two device endpoints called by Module 1:
  *   POST /api/devices/register  — first-run registration (idempotent)
  *   POST /api/devices/auth      — every-launch auth check
- *
- * Uses plain OkHttp (no Retrofit) so it can be called from a coroutine
- * without needing the full Retrofit + suspend plumbing in module_1.
- * Module 2's SubmissionManager already has Retrofit; this stays lightweight.
  */
 object DeviceApiClient {
 
@@ -25,15 +23,29 @@ object DeviceApiClient {
     private val gson = Gson()
 
     private val http = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .addInterceptor { chain ->
+            val original = chain.request()
+            // Add standard headers to prevent server confusion and potential loops
+            val request = original.newBuilder()
+                .header("Accept", "application/json")
+                .header("User-Agent", "AmyLens-Mobile/1.1")
+                .method(original.method, original.body)
+                .build()
+            chain.proceed(request)
+        }
+        .addInterceptor(HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BASIC
+        })
         .build()
 
-    // ── DTOs (mirror the backend records exactly) ──────────────────────────
+    // ── DTOs ──────────────────────────────────────────────────────────────
 
     data class DeviceRegistrationRequest(val ssaid: String, val deviceLabel: String)
     data class DeviceAuthRequest(val ssaid: String)
-    data class DeviceAuthResponse(val status: String) // "APPROVED" | "PENDING" | "DENIED"
 
     // ── Results ────────────────────────────────────────────────────────────
 
@@ -53,27 +65,23 @@ object DeviceApiClient {
 
     /**
      * POST /api/devices/register
-     * Safe to call multiple times — backend returns the existing record if
-     * the SSAID is already registered.
-     *
-     * @param context  used only to derive the device label from Build info
-     * @param hostUrl  base URL, e.g. "https://amylens.example.com"
-     * @param ssaid    from ServerConfigRepository.getSsaid()
      */
-    fun register(context: Context, hostUrl: String, ssaid: String): RegisterResult {
+    fun register(context: Context, hostUrl: String, ssaid: String, apiKey: String? = null): RegisterResult {
         val label = buildDeviceLabel()
         val body = gson.toJson(DeviceRegistrationRequest(ssaid, label))
             .toRequestBody(JSON)
 
-        val request = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url("${hostUrl.trimEnd('/')}/api/devices/register")
             .post(body)
-            .build()
+        
+        if (!apiKey.isNullOrBlank()) {
+            requestBuilder.header("X-API-KEY", apiKey)
+        }
 
         return try {
-            val response = http.newCall(request).execute()
+            val response = http.newCall(requestBuilder.build()).execute()
             if (response.isSuccessful || response.code == 409) {
-                // 201 Created or 200 OK (already registered) → both fine
                 RegisterResult.Success
             } else {
                 RegisterResult.Error("HTTP ${response.code}: ${response.message}")
@@ -85,21 +93,20 @@ object DeviceApiClient {
 
     /**
      * POST /api/devices/auth
-     * Returns APPROVED (200), PENDING (202), or DENIED (403).
-     *
-     * @param hostUrl  base URL, e.g. "https://amylens.example.com"
-     * @param ssaid    from ServerConfigRepository.getSsaid()
      */
-    fun checkAuth(hostUrl: String, ssaid: String): AuthResult {
+    fun checkAuth(hostUrl: String, ssaid: String, apiKey: String? = null): AuthResult {
         val body = gson.toJson(DeviceAuthRequest(ssaid)).toRequestBody(JSON)
 
-        val request = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url("${hostUrl.trimEnd('/')}/api/devices/auth")
             .post(body)
-            .build()
+            
+        if (!apiKey.isNullOrBlank()) {
+            requestBuilder.header("X-API-KEY", apiKey)
+        }
 
         return try {
-            val response = http.newCall(request).execute()
+            val response = http.newCall(requestBuilder.build()).execute()
             when (response.code) {
                 200 -> AuthResult.Approved
                 202 -> AuthResult.Pending

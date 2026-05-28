@@ -31,7 +31,7 @@ fun CameraCaptureScreen(
         // Camera preview fills the background
         CameraPreviewView(
             modifier = Modifier.fillMaxSize(),
-            onHostUrlScanned = {}
+            onQrCodeScanned = {}
         )
 
         // Dotted alignment frame in the center

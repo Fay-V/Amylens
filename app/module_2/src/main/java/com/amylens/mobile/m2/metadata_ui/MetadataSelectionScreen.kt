@@ -73,7 +73,7 @@ fun MetadataSelectionScreen(
             try {
                 val baseUrl = ServerConfigRepository.getHostUrl(context) ?: "http://10.0.2.2:8080"
                 val ssaid = ServerConfigRepository.getSsaid(context)
-                val apiService = ApiClientFactory.createApiService(baseUrl)
+                val apiService = ApiClientFactory.createApiService(context, baseUrl)
                 
                 val usersResponse = apiService.getDeviceUsers(ssaid)
                 val varietiesResponse = apiService.getVarieties()

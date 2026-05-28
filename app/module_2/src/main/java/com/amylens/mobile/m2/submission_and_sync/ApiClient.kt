@@ -1,5 +1,7 @@
 package com.amylens.mobile.m2.submission_and_sync
 
+import android.content.Context
+import com.amylens.mobile.m1.qr_and_device_setup.ServerConfigRepository
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -73,11 +75,22 @@ data class SessionRequest(
  */
 object ApiClientFactory {
     
-    fun createApiService(baseUrl: String): AmylensApiService {
+    fun createApiService(context: Context, baseUrl: String): AmylensApiService {
         val httpClient = OkHttpClient.Builder()
             .addInterceptor(HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BODY
             })
+            .addInterceptor { chain ->
+                val original = chain.request()
+                val apiKey = ServerConfigRepository.getApiKey(context) ?: ""
+                
+                val request = original.newBuilder()
+                    .header("X-API-KEY", apiKey)
+                    .method(original.method, original.body)
+                    .build()
+                
+                chain.proceed(request)
+            }
             .build()
         
         val gson = GsonBuilder()

@@ -29,4 +29,14 @@ class ImageValidatorTest {
         assertEquals(0.0, result.confidence, 0.0)
         assertTrue(result.errors.contains("BLURRY"))
     }
+
+    @Test
+    fun `image with no grains returns confidence 0 and NO_GRAINS error`() {
+        // For simulation, we'll assume the validator logic uses a simple threshold or 
+        // pixel distribution that we can trigger.
+        val emptyPixels = IntArray(100 * 100) { 0xFFCCCCCC.toInt() } // light grey, no contrast
+        val result = ImageValidator.validate(emptyPixels, 100, 100)
+        assertEquals(0.0, result.confidence, 0.0)
+        assertTrue(result.errors.contains("NO_GRAINS"))
+    }
 }

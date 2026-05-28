@@ -8,8 +8,12 @@ import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 
+/**
+ * Generic QR Code analyzer that extracts the raw string content.
+ * Validation is handled by the caller.
+ */
 class QRCodeAnalyzer(
-    private val onHostUrlScanned: (String) -> Unit
+    private val onQrCodeScanned: (String) -> Unit
 ) : ImageAnalysis.Analyzer {
 
     override fun analyze(image: ImageProxy) {
@@ -31,11 +35,9 @@ class QRCodeAnalyzer(
 
         try {
             val result = MultiFormatReader().decode(binaryBitmap)
-            val scannedValue = result.text
-            if (ServerConfigRepository.isValidHostUrl(scannedValue)) {
-                onHostUrlScanned(scannedValue)
-            }
+            onQrCodeScanned(result.text)
         } catch (e: NotFoundException) {
+            // No QR code found in this frame
         } finally {
             image.close()
         }

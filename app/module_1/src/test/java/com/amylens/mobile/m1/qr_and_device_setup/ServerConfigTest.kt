@@ -30,12 +30,29 @@ class ServerConfigTest {
         }
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun `saveConfig throws exception for blank API key`() {
+        ServerConfigRepository.saveConfig(context, "https://valid.url", "")
+    }
+
     @Test
-    fun `valid host string passes validation and writes to SharedPreferences`() {
+    fun `saveConfig successfully persists URL and Key`() {
         val validUrl = "https://amylens.example.com"
-        assertTrue(ServerConfigRepository.isValidHostUrl(validUrl))
-        ServerConfigRepository.saveHostUrl(context, validUrl)
-        val retrieved = ServerConfigRepository.getHostUrl(context)
-        assertEquals(validUrl, retrieved)
+        val validKey = "test_secret_123"
+        
+        ServerConfigRepository.saveConfig(context, validUrl, validKey)
+        
+        assertEquals(validUrl, ServerConfigRepository.getHostUrl(context))
+        assertEquals(validKey, ServerConfigRepository.getApiKey(context))
+        assertTrue(ServerConfigRepository.isConfigured(context))
+    }
+
+    @Test
+    fun `isConfigured returns false if only URL is present`() {
+        // Clear prefs first
+        context.getSharedPreferences("amylens_config", Context.MODE_PRIVATE).edit().clear().commit()
+        
+        ServerConfigRepository.saveHostUrl(context, "https://valid.url")
+        assertFalse("Should not be configured without API Key", ServerConfigRepository.isConfigured(context))
     }
 }

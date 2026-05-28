@@ -1,5 +1,9 @@
 package com.amylens.mobile.m1.qr_and_device_setup
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,14 +32,11 @@ private val BtnColor    = Color(0xFF2C2C2C)
 // ── States ─────────────────────────────────────────────────────────────────
 
 sealed class DeviceSetupState {
-    /** Initial — show "Scan QR Code" button. */
-    object Idle : DeviceSetupState()
-
-    /** Camera is open, waiting for a valid host-URL QR code. */
-    object Scanning : DeviceSetupState()
+    /** Initial setup screen with camera preview. */
+    object Setup : DeviceSetupState()
 
     /**
-     * QR scanned (or host URL already saved). Now calling:
+     * Config scanned (or already saved). Now calling:
      *   1. POST /api/devices/register
      *   2. POST /api/devices/auth
      */
@@ -59,35 +61,90 @@ fun DeviceSetupScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // If host URL is already saved (emulator dev shortcut or returning launch),
-    // skip Idle and go straight to Authorizing.
+    // Check if both URL and Key are saved
     val initialState: DeviceSetupState = if (ServerConfigRepository.isConfigured(context)) {
         DeviceSetupState.Authorizing
     } else {
-        DeviceSetupState.Idle
+        DeviceSetupState.Setup
     }
 
     var state by remember { mutableStateOf<DeviceSetupState>(initialState) }
 
-    // If we started in Authorizing (host URL already known), kick off auth immediately.
+    // Camera permission state
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+    }
+
+    // Request permission if in Setup state and not granted
+    LaunchedEffect(state) {
+        if (state is DeviceSetupState.Setup && !hasCameraPermission) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    // Kick off auth immediately if already configured
     LaunchedEffect(Unit) {
         if (state is DeviceSetupState.Authorizing) {
             val hostUrl = ServerConfigRepository.getHostUrl(context) ?: run {
-                state = DeviceSetupState.Idle
+                state = DeviceSetupState.Setup
                 return@LaunchedEffect
             }
             runAuthFlow(context, hostUrl, onAuthorized) { newState -> state = newState }
         }
     }
 
-    // When a host URL is scanned: save it, then register + auth in the background.
-    fun onHostUrlScanned(hostUrl: String) {
-        ServerConfigRepository.saveHostUrl(context, hostUrl)
+    /**
+     * Private helper to trigger the auth flow after saving config
+     */
+    fun proceedToAuth(hostUrl: String) {
         state = DeviceSetupState.Authorizing
-
         scope.launch {
             runAuthFlow(context, hostUrl, onAuthorized) { newState -> state = newState }
         }
+    }
+
+    /**
+     * Parses the QR string. Supports:
+     * 1. URL|API_KEY
+     * 2. Raw URL (automatically extracts host and adds https)
+     */
+    fun onConfigScanned(rawString: String) {
+        val parts = rawString.split("|")
+        
+        if (parts.size == 2) {
+            // Case 1: URL|API_KEY
+            val hostUrl = parts[0].trim()
+            val apiKey = parts[1].trim()
+            
+            if (ServerConfigRepository.isValidHostUrl(hostUrl)) {
+                ServerConfigRepository.saveConfig(context, hostUrl, apiKey)
+                proceedToAuth(ServerConfigRepository.sanitizeUrl(hostUrl))
+                return
+            }
+        } else {
+            // Case 2: Single URL string (like amylens-backend.onrender.com/api/devices/register)
+            val input = rawString.trim()
+            if (ServerConfigRepository.isValidHostUrl(input)) {
+                val hostUrl = ServerConfigRepository.sanitizeUrl(input)
+                // Save with empty key if not provided in QR
+                ServerConfigRepository.saveConfig(context, hostUrl, "") 
+                proceedToAuth(hostUrl)
+                return
+            }
+        }
+        
+        state = DeviceSetupState.Unauthorized("Invalid QR format or URL")
     }
 
     Box(
@@ -96,28 +153,50 @@ fun DeviceSetupScreen(
             .background(BgScreen)
             .padding(16.dp)
     ) {
-        when (val s = state) {
-            is DeviceSetupState.Idle         -> IdleSetupView(
-                onScanClick = { state = DeviceSetupState.Scanning }
-            )
-            is DeviceSetupState.Scanning     -> QRScannerScreen(
-                onHostUrlScanned = ::onHostUrlScanned
-            )
-            is DeviceSetupState.Authorizing  -> AuthorizingView()
-            is DeviceSetupState.Authorized   -> AuthorizedView(onProceed = onAuthorized)
-            is DeviceSetupState.Pending      -> PendingView(
-                onRetry = {
-                    val hostUrl = ServerConfigRepository.getHostUrl(context) ?: return@PendingView
-                    state = DeviceSetupState.Authorizing
-                    scope.launch {
-                        runAuthFlow(context, hostUrl, onAuthorized) { newState -> state = newState }
-                    }
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Standard AmyLens Header with Safe Padding
+            Spacer(Modifier.height(32.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(12.dp).background(Color.Gray, RoundedCornerShape(50))
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "AmyLens",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // Main Content Area
+            Box(modifier = Modifier.weight(1f)) {
+                when (val s = state) {
+                    is DeviceSetupState.Setup -> SetupDeviceView(
+                        hasPermission = hasCameraPermission,
+                        onConfigScanned = ::onConfigScanned
+                    )
+                    is DeviceSetupState.Authorizing  -> AuthorizingView()
+                    is DeviceSetupState.Authorized   -> AuthorizedView(onProceed = onAuthorized)
+                    is DeviceSetupState.Pending      -> PendingView(
+                        onRetry = {
+                            val hostUrl = ServerConfigRepository.getHostUrl(context) ?: return@PendingView
+                            state = DeviceSetupState.Authorizing
+                            scope.launch {
+                                runAuthFlow(context, hostUrl, onAuthorized) { newState -> state = newState }
+                            }
+                        }
+                    )
+                    is DeviceSetupState.Unauthorized -> UnauthorizedView(
+                        reason  = s.reason,
+                        onRetry = { state = DeviceSetupState.Setup }
+                    )
                 }
-            )
-            is DeviceSetupState.Unauthorized -> UnauthorizedView(
-                reason  = s.reason,
-                onRetry = { state = DeviceSetupState.Idle }
-            )
+            }
         }
     }
 }
@@ -131,10 +210,11 @@ private suspend fun runAuthFlow(
     setState: (DeviceSetupState) -> Unit
 ) {
     val ssaid = ServerConfigRepository.getSsaid(context)
+    val apiKey = ServerConfigRepository.getApiKey(context)
 
-    // Step 1 — register (idempotent, safe to call every time)
+    // Step 1 — register
     val registerResult = withContext(Dispatchers.IO) {
-        DeviceApiClient.register(context, hostUrl, ssaid)
+        DeviceApiClient.register(context, hostUrl, ssaid, apiKey)
     }
     if (registerResult is DeviceApiClient.RegisterResult.Error) {
         setState(DeviceSetupState.Unauthorized("Could not reach server: ${registerResult.message}"))
@@ -143,7 +223,7 @@ private suspend fun runAuthFlow(
 
     // Step 2 — check auth status
     val authResult = withContext(Dispatchers.IO) {
-        DeviceApiClient.checkAuth(hostUrl, ssaid)
+        DeviceApiClient.checkAuth(hostUrl, ssaid, apiKey)
     }
     when (authResult) {
         is DeviceApiClient.AuthResult.Approved     -> {
@@ -163,34 +243,62 @@ private suspend fun runAuthFlow(
 // ── Sub-views ───────────────────────────────────────────────────────────────
 
 @Composable
-private fun IdleSetupView(onScanClick: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
+private fun SetupDeviceView(
+    hasPermission: Boolean,
+    onConfigScanned: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = BgCard,
+        shape = RoundedCornerShape(16.dp)
     ) {
-        Column {
-            Text("Device Setup", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-            Spacer(Modifier.height(4.dp))
-            Text("Scan the QR code from the Lead dashboard.", color = TextMuted, fontSize = 13.sp)
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(200.dp)
-                .background(BgCard, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Point camera at QR code.", color = TextMuted, fontSize = 13.sp)
-        }
+            Text(
+                "Set up Device",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                modifier = Modifier.align(Alignment.Start)
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Scan the QR code from the Lead dashboard.",
+                color = TextMuted,
+                fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.Start)
+            )
 
-        Button(
-            onClick = onScanClick,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = BtnColor)
-        ) {
-            Text("Scan QR Code", color = TextPrimary)
+            Spacer(Modifier.height(32.dp))
+
+            // Integrated Camera Preview in a smaller window
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .background(Color.Black, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (hasPermission) {
+                    CameraPreviewView(
+                        modifier = Modifier.fillMaxSize(),
+                        onQrCodeScanned = onConfigScanned
+                    )
+                } else {
+                    Text("Camera permission required", color = TextMuted, fontSize = 13.sp)
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
+
+            Text(
+                "Point camera at QR code to continue",
+                color = TextMuted,
+                fontSize = 13.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
         }
     }
 }
@@ -219,7 +327,7 @@ private fun AuthorizedView(onProceed: () -> Unit) {
     ) {
         Text("✓", color = AccentGreen, fontSize = 48.sp)
         Spacer(Modifier.height(16.dp))
-        Text("Device authorized", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+        Text("Device Configured", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
         Spacer(Modifier.height(4.dp))
         Text("Camera enabled. Ready to start.", color = TextMuted, fontSize = 13.sp)
         Spacer(Modifier.height(24.dp))
@@ -271,7 +379,7 @@ private fun UnauthorizedView(reason: String, onRetry: () -> Unit) {
     ) {
         Text("✕", color = Color(0xFFCF6679), fontSize = 48.sp)
         Spacer(Modifier.height(16.dp))
-        Text("Device not authorized", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+        Text("Setup Failed", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
         Spacer(Modifier.height(4.dp))
         Text(reason, color = TextMuted, fontSize = 13.sp)
         Spacer(Modifier.height(24.dp))
