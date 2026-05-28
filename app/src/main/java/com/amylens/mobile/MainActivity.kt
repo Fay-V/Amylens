@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
             var classificationConfidence by remember { mutableDoubleStateOf(0.0) }
             var amyloseClass by remember { mutableStateOf("") }
             var classificationPixelArray by remember { mutableStateOf(IntArray(0)) }
-            // FIX (Problem 2): holds the CIELAB FloatArray from segmentation for the classifier
+            // FIX: holds CIELAB FloatArray from segmentation for the classifier
             var labPixelArray by remember { mutableStateOf(FloatArray(0)) }
             var resultVariety by remember { mutableStateOf("") }
             var resultGrainCount by remember { mutableIntStateOf(0) }
@@ -132,8 +132,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 "validation" -> ValidationFeedbackView(
-                    errors    = emptyList(),
-                    onProceed = { currentScreen = "segmentation_loading" },
+                    errors    = validationErrors,
+                    onProceed = {
+                        // Only advance if the validator found no errors.
+                        // ValidationFeedbackView should disable the proceed
+                        // button when errors exist, but this guard ensures
+                        // navigation is never skipped even if the UI allows it.
+                        if (validationErrors.isEmpty()) {
+                            currentScreen = "segmentation_loading"
+                        } else {
+                            currentScreen = "camera_capture"
+                        }
+                    },
                     onRetry   = { currentScreen = "camera_capture" }
                 )
                 "segmentation_loading" -> {
@@ -155,9 +165,8 @@ class MainActivity : ComponentActivity() {
                         SegmentationResultView(
                             payload        = payload,
                             segmentation   = segmentation,
-                            onHandoffReady = { _ ->
-                                // FIX (Problem 2): pass the CIELAB FloatArray from segmentation,
-                                // NOT the raw ARGB IntArray from the payload.
+                            onHandoffReady = { handoffPayload ->
+                                // FIX: pass CIELAB FloatArray, not raw ARGB IntArray
                                 labPixelArray = segmentation.labPixelArray
                                 resultGrainCount = segmentation.grainCount
                                 currentScreen = "metadata"
@@ -182,7 +191,6 @@ class MainActivity : ComponentActivity() {
 
                 "classification_loading" -> {
                     ClassificationProgressView(
-                        // FIX (Problem 2): pass the CIELAB FloatArray, not the ARGB IntArray
                         pixelArray = labPixelArray,
                         onClassificationComplete = { confidence, amyloseClassResult ->
                             classificationConfidence = confidence
