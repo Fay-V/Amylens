@@ -1,121 +1,98 @@
 package com.amylens.mobile.m2.classification
 
 /**
- * AmyloseClassifier - Blue-channel (b^*) extraction and iterative aggregation
+ * AmyloseClassifier — b* mean intensity scorer
  * MOB-007: Blue-Channel (b^*) Extraction & Non-AI Iterative Aggregation
  *
- * Processes the processedPixelArray unpacked directly from Module 1's memory payload container.
- * Refines the MetricConfidence score using a localized non-AI color classification loop.
- * The calculated final value is clamped to ensure it never violates the mandatory 0.00 to 1.00
- * range contract.
+ * ## Scientific basis
+ * Iodine (I₂/KI) staining produces a colour response that is directly proportional
+ * to amylose chain length. The b* axis of CIELAB is the blue↔yellow axis:
+ *
+ *   Low amylose  (Waxy,  ~0 %)  → deep blue-purple stain  → low b*
+ *   High amylose (~25 %+)       → pale brown/unstained     → high b*
+ *
+ * In OpenCV CV_32F LAB, b* is scaled to [0, 255] with 128 as neutral.
+ * Dividing by 255 maps it to [0, 1].
+ *
+ * The confidence score is therefore: mean(b*) / 255
+ *
+ *   Score near 0.0 → very blue stain  → Waxy
+ *   Score near 1.0 → unstained/yellow → High amylose
+ *
+ * ## Calibration note
+ * The class boundary thresholds in [mapConfidenceToAmyloseClass] (0.25 / 0.50 / 0.75)
+ * are placeholder values. They should be replaced with boundaries derived from b*
+ * measurements on PhilRice certified reference varieties (e.g. NSIC Rc222 for Waxy,
+ * IR64 for Low, PSB Rc18 for Intermediate, IR65 for High) once reference images are
+ * available.
+ *
+ * ## Robustness steps
+ * 1. Background suppression — pixels with b* ≤ [B_STAR_BACKGROUND_THRESHOLD] (normalised)
+ *    are white paper/background and are excluded from the mean so they don't dilute the
+ *    grain signal. Background paper has b* ≈ 128 (neutral) to slightly above; stained
+ *    grains sit well below that, so a threshold just above neutral filters paper out.
+ * 2. Outlier trimming — the top and bottom [TRIM_FRACTION] of sorted b* values are
+ *    discarded before computing the mean, reducing the effect of specular highlights
+ *    and image-edge artefacts on printed reference sheets.
+ * 3. The result is clamped to [0.0, 1.0] as required by the MetricConfidence contract.
  */
 class AmyloseClassifier {
 
     companion object {
         private const val CONFIDENCE_MIN = 0.0
         private const val CONFIDENCE_MAX = 1.0
+
+        // Normalised b* threshold above which a pixel is treated as background (white paper).
+        // 128/255 ≈ 0.502 is the neutral point; paper sits at or above this value.
+        // Using 0.52 gives a small margin so near-neutral grain pixels are kept.
+        private const val B_STAR_BACKGROUND_THRESHOLD = 0.52
+
+        // Fraction of the sorted b* distribution to trim from each tail (0.05 = 5%).
+        // Removes the brightest highlights and darkest shadows before computing the mean.
+        private const val TRIM_FRACTION = 0.05
     }
 
     /**
-     * Process pixel array through blue-channel classification algorithm
+     * Compute a MetricConfidence score from a normalised b* pixel array.
      *
-     * Takes a processedPixelArray and applies iterative color classification math
-     * to compute a MetricConfidence score. The result is guaranteed to be within
-     * the [0.0, 1.0] range through mandatory clamping.
-     *
-     * @param pixelArray Array of pixel values to process (range expected 0.0-1.0)
-     * @return MetricConfidence Double value strictly bounded [0.00, 1.00]
+     * @param pixelArray b* channel values, each in [0.0, 1.0], extracted from the
+     *                   CIELAB FloatArray produced by GrainSegmentor (b* / 255.0).
+     * @return MetricConfidence in [0.00, 1.00]. Higher = more yellow = higher amylose.
      */
     fun processPixelArray(pixelArray: DoubleArray): Double {
-        // Handle empty array edge case
         if (pixelArray.isEmpty()) {
-            return 0.5  // Return neutral confidence for empty input
+            // No data — return neutral so the result is not misclassified in either direction.
+            return 0.5
         }
 
-        // Step 1: Extract blue-channel intensity
-        val blueIntensity = calculateBlueChannelIntensity(pixelArray)
+        // Step 1 — suppress background pixels (white paper, b* ≈ neutral or above)
+        val grainPixels = pixelArray.filter { it < B_STAR_BACKGROUND_THRESHOLD }
 
-        // Step 2: Apply non-AI iterative aggregation
-        val aggregatedValue = iterativeAggregation(pixelArray, blueIntensity)
+        // If background suppression removed everything (e.g. blank white image),
+        // fall back to the raw array so we don't divide by zero.
+        val working = if (grainPixels.isEmpty()) pixelArray.toList() else grainPixels
 
-        // Step 3: Normalize and clamp to [0.0, 1.0] range
-        val metricConfidence = clampToValidRange(aggregatedValue)
+        // Step 2 — trim outliers from both tails
+        val trimmed = trimmedArray(working)
 
-        return metricConfidence
+        // Step 3 — mean b* is the confidence score (already in [0, 1] after / 255)
+        val score = trimmed.average()
+
+        // Step 4 — clamp (should already be in range, but honours the contract)
+        return score.coerceIn(CONFIDENCE_MIN, CONFIDENCE_MAX)
     }
 
-    /**
-     * Calculate blue-channel intensity from pixel array
-     * This represents the concentration of blue color information
-     *
-     * @param pixelArray Input pixel values
-     * @return Normalized blue-channel intensity (may exceed [0, 1] before clamping)
-     */
-    private fun calculateBlueChannelIntensity(pixelArray: DoubleArray): Double {
-        // Calculate mean of blue channel
-        val mean = pixelArray.average()
-
-        // Calculate standard deviation
-        val variance = pixelArray.map { (it - mean) * (it - mean) }.average()
-        val stdDev = kotlin.math.sqrt(variance)
-
-        // Blue-channel intensity combines mean and variance information
-        // Higher variance indicates more blue color diversity
-        return mean + (stdDev * 0.3)
-    }
+    // ── Internal helpers ───────────────────────────────────────────────────────
 
     /**
-     * Apply iterative aggregation loop to refine metric confidence
-     * Non-AI mathematical processing using color classification principles
-     *
-     * @param pixelArray Original pixel array
-     * @param blueIntensity Pre-calculated blue channel intensity
-     * @return Aggregated confidence value (may exceed [0, 1] bounds)
+     * Sort [values] and drop [TRIM_FRACTION] from each tail.
+     * Returns the original list unchanged if it has fewer than 10 elements
+     * (not enough to trim meaningfully).
      */
-    private fun iterativeAggregation(pixelArray: DoubleArray, blueIntensity: Double): Double {
-        var confidence = blueIntensity
-
-        // Iterative refinement loop - multiple passes to converge on final value
-        for (iteration in 0 until 3) {
-            // Calculate adaptive weight based on pixel distribution
-            val adaptiveWeight = calculateAdaptiveWeight(pixelArray, confidence)
-
-            // Update confidence with weighted adjustment
-            confidence = confidence * (1.0 - adaptiveWeight) + adaptiveWeight * blueIntensity
-        }
-
-        return confidence
-    }
-
-    /**
-     * Calculate adaptive weight for iterative refinement
-     *
-     * @param pixelArray Pixel values
-     * @param currentConfidence Current confidence estimate
-     * @return Weight for next iteration (between 0.0 and 1.0)
-     */
-    private fun calculateAdaptiveWeight(pixelArray: DoubleArray, currentConfidence: Double): Double {
-        // Count how many pixels differ significantly from current confidence
-        val threshold = 0.1
-        val divergentPixels = pixelArray.count { kotlin.math.abs(it - currentConfidence) > threshold }
-
-        // Weight is inversely proportional to divergence
-        val divergenceRatio = divergentPixels.toDouble() / pixelArray.size.coerceAtLeast(1)
-        return 0.5 - (divergenceRatio * 0.25)  // Range [0.25, 0.5]
-    }
-
-    /**
-     * Clamp confidence value to mandatory [0.0, 1.0] range
-     * This is a CRITICAL step - ensures the MetricConfidence contract is never violated
-     *
-     * @param value Raw confidence value (may be outside valid range)
-     * @return Clamped confidence value in [0.0, 1.0]
-     */
-    private fun clampToValidRange(value: Double): Double {
-        return when {
-            value < CONFIDENCE_MIN -> CONFIDENCE_MIN
-            value > CONFIDENCE_MAX -> CONFIDENCE_MAX
-            else -> value
-        }
+    private fun trimmedArray(values: List<Double>): List<Double> {
+        if (values.size < 10) return values
+        val sorted = values.sorted()
+        val cutoff = (sorted.size * TRIM_FRACTION).toInt().coerceAtLeast(1)
+        return sorted.subList(cutoff, sorted.size - cutoff)
     }
 }

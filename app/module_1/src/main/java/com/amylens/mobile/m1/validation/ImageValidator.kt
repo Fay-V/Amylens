@@ -22,7 +22,7 @@ object ImageValidator {
     private const val BLUR_LAPLACIAN_VARIANCE_THRESHOLD = 100.0
 
     // Std-dev below this on the gray channel means a flat, grain-free surface
-    private const val GRAIN_STDDEV_THRESHOLD = 5.0
+    private const val GRAIN_STDDEV_THRESHOLD = 15.0
 
     /**
      * Validates an ARGB pixel array using OpenCV matrix operations.

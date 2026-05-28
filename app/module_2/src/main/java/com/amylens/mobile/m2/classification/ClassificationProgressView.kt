@@ -22,30 +22,49 @@ import kotlinx.coroutines.launch
 /**
  * ClassificationProgressView - Shows progress while AmyloseClassifier runs
  * Matches visual specification 2.2 for On-Device Amylose Classification
+ *
+ * FIX (Problem 2): [pixelArray] is now a [FloatArray] containing the flat CIELAB
+ * values produced by [GrainSegmentor] — layout [L0, a0, b0, L1, a1, b1, …].
+ *
+ * Only the b* channel (index 2 of every triplet) is passed to [AmyloseClassifier],
+ * normalised to [0.0, 1.0] via division by 255.0 (OpenCV CV_32F LAB range for a/b
+ * is [0, 255] with 128 as neutral).
  */
 @Composable
 fun ClassificationProgressView(
-    pixelArray: IntArray = IntArray(0),
+    // Changed from IntArray to FloatArray — receives labPixelArray from SegmentationResult
+    pixelArray: FloatArray = FloatArray(0),
     onClassificationComplete: (confidence: Double, amyloseClass: String) -> Unit,
     onBack: () -> Unit,
     onError: (errorMessage: String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    
+
     // Run classification on mount
     LaunchedEffect(Unit) {
         scope.launch {
             try {
                 // Artificial delay to show the nice loading state as per mockup
                 delay(1500)
-                
+
                 val classifier = AmyloseClassifier()
-                val doubleArray = pixelArray.map { it.toDouble() / 255.0 }.toDoubleArray()
-                val confidenceScore = classifier.processPixelArray(doubleArray)
-                
+
+                // Extract only the b* channel (index 2 of every [L, a, b] triplet)
+                // and normalise to [0.0, 1.0].
+                // pixelArray length = width * height * 3; b* values are at indices 2, 5, 8, …
+                val bStarArray: DoubleArray = if (pixelArray.size >= 3) {
+                    DoubleArray(pixelArray.size / 3) { i ->
+                        // b* sits at offset 2 within each triplet
+                        pixelArray[i * 3 + 2].toDouble() / 255.0
+                    }
+                } else {
+                    DoubleArray(0)
+                }
+
+                val confidenceScore = classifier.processPixelArray(bStarArray)
                 val amyloseClass = mapConfidenceToAmyloseClass(confidenceScore)
-                
+
                 onClassificationComplete(confidenceScore, amyloseClass)
             } catch (e: Exception) {
                 errorMessage = "Model error"
@@ -56,7 +75,10 @@ fun ClassificationProgressView(
 
     ClassificationProgressContent(
         errorMessage = errorMessage,
-        grainCount = pixelArray.size / 100, // Mock grain count for display
+        // Grain count display: pixelArray has width*height*3 floats → /3 = pixel count.
+        // The caller should ideally pass grainCount directly, but as a fallback we derive
+        // a rough estimate. A real grain count is displayed in SegmentationResultView anyway.
+        grainCount = (pixelArray.size / 3).coerceAtLeast(0),
         onBack = onBack
     )
 }
@@ -196,9 +218,9 @@ fun ClassificationProgressContent(
 
                     // Bottom info
                     HorizontalDivider(color = Color.DarkGray.copy(alpha = 0.5f))
-                    
+
                     Spacer(Modifier.height(20.dp))
-                    
+
                     if (errorMessage == null) {
                         Text(
                             "Do not close the app",
@@ -226,7 +248,7 @@ fun ClassificationProgressContent(
                     }
                 }
             }
-            
+
             Spacer(Modifier.height(64.dp)) // Space for system nav
         }
     }
