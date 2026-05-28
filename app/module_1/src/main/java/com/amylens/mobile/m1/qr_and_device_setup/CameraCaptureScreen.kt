@@ -12,29 +12,31 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val BgScreen = Color(0xFF121212)
-private val BgChip = Color(0xFF2C2C2C)
+private val BgScreen    = Color(0xFF121212)
 private val TextPrimary = Color(0xFFEEEEEE)
-private val TextMuted = Color(0xFF888888)
-private val AccentGreen = Color(0xFF4CAF50)
+private val TextMuted   = Color(0xFF888888)
 
 @Composable
 fun CameraCaptureScreen(
-    onCaptureDone: () -> Unit,
+    onCaptureDone: (pixels: IntArray, width: Int, height: Int) -> Unit,
     onCancel: () -> Unit
 ) {
+    val captureRequested = remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BgScreen)
     ) {
-        // Camera preview fills the background
         CameraPreviewView(
-            modifier = Modifier.fillMaxSize(),
-            onQrCodeScanned = {}
+            modifier          = Modifier.fillMaxSize(),
+            onQrCodeScanned   = {},
+            captureRequested  = captureRequested,
+            onFrameCaptured   = { pixels, width, height ->
+                onCaptureDone(pixels, width, height)
+            }
         )
 
-        // Dotted alignment frame in the center
         Box(
             modifier = Modifier
                 .size(260.dp)
@@ -46,17 +48,15 @@ fun CameraCaptureScreen(
                 )
         )
 
-        // Instruction text
         Text(
-            text = "Align sample within frame",
-            color = TextPrimary.copy(alpha = 0.8f),
+            text     = "Align sample within frame",
+            color    = TextPrimary.copy(alpha = 0.8f),
             fontSize = 13.sp,
             modifier = Modifier
                 .align(Alignment.Center)
                 .offset(y = 160.dp)
         )
 
-        // Bottom controls
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -65,12 +65,11 @@ fun CameraCaptureScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Capture button
             Button(
-                onClick = onCaptureDone,
+                onClick  = { captureRequested.value = true },
                 modifier = Modifier.size(64.dp),
-                shape = RoundedCornerShape(32.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                shape    = RoundedCornerShape(32.dp),
+                colors   = ButtonDefaults.buttonColors(containerColor = Color.White),
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Box(

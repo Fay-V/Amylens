@@ -1,30 +1,36 @@
 package com.amylens.mobile
 
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.amylens.mobile.m1.NewSessionScreen
+import com.amylens.mobile.m1.data_handoff.AnalysisSessionPayload
+import com.amylens.mobile.m1.data_handoff.SegmentationLoadingScreen
+import com.amylens.mobile.m1.data_handoff.SegmentationResult
+import com.amylens.mobile.m1.data_handoff.SegmentationResultView
+import com.amylens.mobile.m1.qr_and_device_setup.CameraCaptureScreen
 import com.amylens.mobile.m1.qr_and_device_setup.DeviceSetupScreen
 import com.amylens.mobile.m1.qr_and_device_setup.ServerConfigRepository
 import com.amylens.mobile.m1.validation.ValidationFeedbackView
-import com.amylens.mobile.m1.data_handoff.SegmentationResultView
-import com.amylens.mobile.m1.data_handoff.AnalysisSessionPayload
-import com.amylens.mobile.m1.qr_and_device_setup.CameraCaptureScreen
 import com.amylens.mobile.m1.validation.ValidationLoadingScreen
-import com.amylens.mobile.m1.data_handoff.SegmentationLoadingScreen
-import com.amylens.mobile.m2.metadata_ui.MetadataSelectionScreen
-import com.amylens.mobile.m2.metadata_ui.MetadataSelectionInput
 import com.amylens.mobile.m2.classification.ClassificationProgressView
 import com.amylens.mobile.m2.classification.ResultScreen
-import com.amylens.mobile.m2.submission_and_sync.SessionSubmissionScreen
-import com.amylens.mobile.m2.submission_and_sync.SessionRequest
+import com.amylens.mobile.m2.metadata_ui.MetadataSelectionInput
+import com.amylens.mobile.m2.metadata_ui.MetadataSelectionScreen
 import com.amylens.mobile.m2.offline_queue.OfflineQueueScreen
 import com.amylens.mobile.m2.offline_queue.QueueItem
+import com.amylens.mobile.m2.submission_and_sync.SessionRequest
+import com.amylens.mobile.m2.submission_and_sync.SessionSubmissionScreen
+import org.opencv.android.OpenCVLoader
 import java.time.Instant
 
 class MainActivity : ComponentActivity() {
@@ -35,9 +41,14 @@ class MainActivity : ComponentActivity() {
         // DEV ONLY — pre-seed host URL for emulator so QR scan is skipped.
         // 10.0.2.2 is the emulator's alias for the host machine's localhost.
         // Remove this block before release.
-        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             && !ServerConfigRepository.isConfigured(this)) {
             ServerConfigRepository.saveHostUrl(this, "http://10.0.2.2:8080")
+        }
+
+        // Initialize OpenCV (do this once, early)
+        if (!OpenCVLoader.initLocal()) {
+            Log.e("MainActivity", "OpenCV initialization failed!")
         }
 
         // Determine where to start:
@@ -50,17 +61,24 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            val scope = rememberCoroutineScope()
+            // The coroutine scope is kept for future use (e.g., background tasks)
+            val _scope = rememberCoroutineScope()
             var currentScreen by remember { mutableStateOf(startScreen) }
             var sessionPayload by remember { mutableStateOf<AnalysisSessionPayload?>(null) }
-            
+
             // Module 2 state tracking
             var metadata by remember { mutableStateOf<MetadataSelectionInput?>(null) }
-            var classificationConfidence by remember { mutableStateOf(0.0) }
+            var classificationConfidence by remember { mutableDoubleStateOf(0.0) }
             var amyloseClass by remember { mutableStateOf("") }
             var classificationPixelArray by remember { mutableStateOf(IntArray(0)) }
             var resultVariety by remember { mutableStateOf("") }
-            var resultGrainCount by remember { mutableStateOf(0) }
+            var resultGrainCount by remember { mutableIntStateOf(0) }
+
+            var capturedPixels by remember { mutableStateOf<IntArray?>(null) }
+            var capturedWidth by remember { mutableIntStateOf(0) }
+            var capturedHeight by remember { mutableIntStateOf(0) }
+
+            var segmentationResult by remember { mutableStateOf<SegmentationResult?>(null) }
 
             when (currentScreen) {
 
@@ -80,38 +98,65 @@ class MainActivity : ComponentActivity() {
                     onBack    = { currentScreen = "qr_scan" }
                 )
                 "camera_capture" -> CameraCaptureScreen(
-                    onCaptureDone = { currentScreen = "validation_loading" },
-                    onCancel      = { currentScreen = "new_session" }
+                    onCaptureDone = { pixels, width, height ->
+                        capturedPixels = pixels
+                        capturedWidth = width
+                        capturedHeight = height
+                        currentScreen = "validation_loading"
+                    },
+                    onCancel = { currentScreen = "new_session" }
                 )
-                "validation_loading" -> ValidationLoadingScreen(
-                    onValidationComplete = { currentScreen = "validation" }
-                )
+                "validation_loading" -> {
+                    val px = capturedPixels
+                    if (px != null) {
+                        ValidationLoadingScreen(
+                            pixels  = px,
+                            width   = capturedWidth,
+                            height  = capturedHeight,
+                            onValidationComplete = { result ->
+                                sessionPayload = AnalysisSessionPayload(
+                                    sessionId            = java.util.UUID.randomUUID().toString(),
+                                    rawImageWidth        = capturedWidth,
+                                    rawImageHeight       = capturedHeight,
+                                    processedPixelArray  = px,
+                                    calculatedConfidence = result.confidence // adjust to whatever field ValidationResult exposes
+                                )
+                                currentScreen = "validation"
+                            }
+                        )
+                    }
+                }
                 "validation" -> ValidationFeedbackView(
                     errors    = emptyList(),
                     onProceed = { currentScreen = "segmentation_loading" },
                     onRetry   = { currentScreen = "camera_capture" }
                 )
-                "segmentation_loading" -> SegmentationLoadingScreen(
-                    onSegmentationComplete = { currentScreen = "segmentation" }
-                )
+                "segmentation_loading" -> {
+                    val payload = sessionPayload
+                    if (payload != null) {
+                        SegmentationLoadingScreen(
+                            payload                = payload,
+                            onSegmentationComplete = { result ->
+                                segmentationResult = result
+                                currentScreen = "segmentation"
+                            }
+                        )
+                    }
+                }
                 "segmentation" -> {
-                    // Mock payload if null for testing
-                    val payload = sessionPayload ?: AnalysisSessionPayload(
-                        sessionId = "mock-id",
-                        rawImageWidth = 100,
-                        rawImageHeight = 100,
-                        processedPixelArray = IntArray(100) { 128 },
-                        calculatedConfidence = 0.95
-                    )
-                    
-                    SegmentationResultView(
-                        payload        = payload,
-                        onHandoffReady = { 
-                            classificationPixelArray = payload.processedPixelArray
-                            resultGrainCount = 42 // Mock grain count
-                            currentScreen = "metadata" 
-                        }
-                    )
+                    val payload = sessionPayload
+                    val segmentation = segmentationResult
+                    if (payload != null && segmentation != null) {
+                        SegmentationResultView(
+                            payload        = payload,
+                            segmentation   = segmentation,
+                            onHandoffReady = { handoffPayload ->
+                                classificationPixelArray = handoffPayload.processedPixelArray
+                                resultGrainCount = segmentation.grainCount
+                                currentScreen = "metadata"
+                            }
+                        )
+                    }
                 }
 
                 // ── Module 2 flow ───────────────────────────────────────────
@@ -127,7 +172,7 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
-                
+
                 "classification_loading" -> {
                     ClassificationProgressView(
                         pixelArray = classificationPixelArray,
@@ -137,12 +182,12 @@ class MainActivity : ComponentActivity() {
                             currentScreen = "result_display"
                         },
                         onBack = { currentScreen = "metadata" },
-                        onError = { error ->
+                        onError = { _ ->
                             // Optional: handle background error if needed
                         }
                     )
                 }
-                
+
                 "result_display" -> {
                     ResultScreen(
                         amyloseClass = amyloseClass,
@@ -153,7 +198,7 @@ class MainActivity : ComponentActivity() {
                         onSubmit = { currentScreen = "session_submission" }
                     )
                 }
-                
+
                 "session_submission" -> {
                     val sessionRequest = metadata?.let {
                         SessionRequest(
@@ -169,7 +214,7 @@ class MainActivity : ComponentActivity() {
                             imageHash = sessionPayload?.sessionId ?: "mock-hash"
                         )
                     }
-                    
+
                     if (sessionRequest != null) {
                         SessionSubmissionScreen(
                             sessionRequest = sessionRequest,
@@ -178,7 +223,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
-                
+
                 "offline_queue" -> {
                     OfflineQueueScreen(
                         pendingSessions = listOf(
