@@ -19,33 +19,31 @@ import com.google.gson.GsonBuilder
 interface AmylensApiService {
     
     /**
-     * Fetch researcher/user list for the device
+     * Fetch researcher list
      */
-    @GET("/api/devices/{ssaid}/users")
-    suspend fun getDeviceUsers(@Path("ssaid") ssaid: String): UsersResponse
+    @GET("api/devices/researchers")
+    suspend fun getResearchers(): List<String>
     
     /**
      * Fetch available rice varieties
      */
-    @GET("/api/varieties")
-    suspend fun getVarieties(): VarietiesResponse
+    @GET("api/varieties")
+    suspend fun getVarieties(): List<Variety>
     
     /**
      * Submit a session result
      */
-    @POST("/api/sessions")
+    @POST("api/sessions")
     suspend fun submitSession(@Body request: SessionRequest): SessionResponse
 }
 
 /**
  * Response models
  */
-data class UsersResponse(
-    val users: List<String> = emptyList()
-)
-
-data class VarietiesResponse(
-    val varieties: List<String> = emptyList()
+data class Variety(
+    val id: Int? = null,
+    val name: String,
+    val description: String? = null
 )
 
 data class SessionResponse(
@@ -76,16 +74,23 @@ data class SessionRequest(
 object ApiClientFactory {
     
     fun createApiService(context: Context, baseUrl: String): AmylensApiService {
+        // Retrofit requires baseUrl to end with /
+        val normalizedBaseUrl = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+        
         val httpClient = OkHttpClient.Builder()
             .addInterceptor(HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BODY
             })
             .addInterceptor { chain ->
                 val original = chain.request()
-                val apiKey = ServerConfigRepository.getApiKey(context) ?: ""
+                val apiKey = ServerConfigRepository.getApiKey(context)
                 
-                val request = original.newBuilder()
-                    .header("X-API-KEY", apiKey)
+                val requestBuilder = original.newBuilder()
+                if (!apiKey.isNullOrBlank()) {
+                    requestBuilder.header("X-API-KEY", apiKey)
+                }
+                
+                val request = requestBuilder
                     .method(original.method, original.body)
                     .build()
                 
@@ -98,7 +103,7 @@ object ApiClientFactory {
             .create()
         
         val retrofit = Retrofit.Builder()
-            .baseUrl(baseUrl)
+            .baseUrl(normalizedBaseUrl)
             .client(httpClient)
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()

@@ -35,7 +35,7 @@ import androidx.compose.ui.tooling.preview.Preview
 fun MetadataSelectionScreenPreview() {
     MaterialTheme {
         MetadataSelectionContent(
-            researchers = listOf("John Doe", "Maria Clara"),
+            researchers = listOf("Juan Dela Cruz", "Maria Clara"),
             varieties = listOf("NSIC RC 222", "IR64"),
             trialStages = listOf("Vegetative", "OYT", "PYT", "MET", "NCT"),
             seasons = listOf("Wet season 2025", "Dry", "Wet"),
@@ -57,8 +57,8 @@ fun MetadataSelectionScreen(
     val scope = rememberCoroutineScope()
     
     // UI state
-    var researchers by remember { mutableStateOf<List<String>>(listOf("John Doe")) }
-    var varieties by remember { mutableStateOf<List<String>>(listOf("NSIC RC 222")) }
+    var researchers by remember { mutableStateOf<List<String>>(emptyList()) }
+    var varieties by remember { mutableStateOf<List<String>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isOfflineMode by remember { mutableStateOf(false) }
     var pendingUploads by remember { mutableStateOf(0) }
@@ -71,23 +71,22 @@ fun MetadataSelectionScreen(
     LaunchedEffect(Unit) {
         scope.launch {
             try {
-                val baseUrl = ServerConfigRepository.getHostUrl(context) ?: "http://10.0.2.2:8080"
-                val ssaid = ServerConfigRepository.getSsaid(context)
+                val baseUrl = ServerConfigRepository.getHostUrl(context) ?: "https://amylens-backend.onrender.com"
                 val apiService = ApiClientFactory.createApiService(context, baseUrl)
                 
-                val usersResponse = apiService.getDeviceUsers(ssaid)
-                val varietiesResponse = apiService.getVarieties()
+                val researchersList = apiService.getResearchers()
+                val varietiesList = apiService.getVarieties()
                 
-                // Prepend requested defaults if they aren't in the API response
-                researchers = (listOf("John Doe") + usersResponse.users).distinct()
-                varieties = (listOf("NSIC RC 222") + varietiesResponse.varieties).distinct()
+                researchers = researchersList.distinct()
+                varieties = varietiesList.map { it.name }.distinct()
                 
                 cacheOptions(context, researchers, varieties)
                 isLoading = false
             } catch (e: Exception) {
+                android.util.Log.e("MetadataSelection", "Failed to fetch researchers/varieties", e)
                 loadCachedOptions(context) { (cachedRes, cachedVar) ->
-                    researchers = (listOf("John Doe") + cachedRes).distinct()
-                    varieties = (listOf("NSIC RC 222") + cachedVar).distinct()
+                    researchers = cachedRes.distinct()
+                    varieties = cachedVar.distinct()
                 }
                 isOfflineMode = true
                 isLoading = false
