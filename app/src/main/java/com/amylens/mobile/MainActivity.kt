@@ -30,8 +30,8 @@ import com.amylens.mobile.m2.offline_queue.OfflineQueueScreen
 import com.amylens.mobile.m2.offline_queue.QueueItem
 import com.amylens.mobile.m2.submission_and_sync.SessionRequest
 import com.amylens.mobile.m2.submission_and_sync.SessionSubmissionScreen
+import com.amylens.mobile.m2.submission_and_sync.SubmissionManager
 import org.opencv.android.OpenCVLoader
-import java.time.Instant
 
 class MainActivity : ComponentActivity() {
 
@@ -39,11 +39,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         // DEV ONLY — pre-seed host URL for emulator so QR scan is skipped.
-        // 10.0.2.2 is the emulator's alias for the host machine's localhost.
+        // Pre-seed production URL for development convenience.
+        // Migrate from old local emulator address to production.
         // Remove this block before release.
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-            && !ServerConfigRepository.isConfigured(this)) {
-            ServerConfigRepository.saveHostUrl(this, "http://10.0.2.2:8080")
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            val savedUrl = ServerConfigRepository.getHostUrl(this)
+            if (!ServerConfigRepository.isConfigured(this) || savedUrl?.contains("10.0.2.2") == true) {
+                ServerConfigRepository.saveConfig(this, "https://amylens-backend.onrender.com", "dev-api-key")
+            }
         }
 
         // Initialize OpenCV (do this once, early)
@@ -99,7 +102,13 @@ class MainActivity : ComponentActivity() {
                 // ── Module 1 flow ───────────────────────────────────────────
                 "new_session" -> NewSessionScreen(
                     onCapture = { currentScreen = "camera_capture" },
-                    onBack    = { currentScreen = "qr_scan" }
+                    onBack    = { currentScreen = "qr_scan" },
+                    onSkipCapture = { pixels, width, height ->
+                        capturedPixels = pixels
+                        capturedWidth = width
+                        capturedHeight = height
+                        currentScreen = "validation_loading"
+                    }
                 )
                 "camera_capture" -> CameraCaptureScreen(
                     onCaptureDone = { pixels, width, height ->
@@ -216,18 +225,28 @@ class MainActivity : ComponentActivity() {
                 }
 
                 "session_submission" -> {
+                    val submissionManager = remember { SubmissionManager(this@MainActivity) }
                     val sessionRequest = metadata?.let {
+                        val imageHash = sessionPayload?.processedPixelArray?.let { px ->
+                            submissionManager.generateImageHash(px)
+                        } ?: "mock-hash"
+                        
+                        // Round confidence to 2 decimal places (matching successful samples)
+                        val roundedConfidence = submissionManager.formatConfidence(classificationConfidence).toDoubleOrNull() ?: classificationConfidence
+
+                        val deviceId = ServerConfigRepository.getSsaid(this@MainActivity)
+
                         SessionRequest(
-                            deviceSsaid = ServerConfigRepository.getSsaid(this@MainActivity),
+                            deviceSsaid = deviceId,
                             userName = it.researcherName,
                             variety = it.variety,
                             amyloseClass = amyloseClass,
-                            confidenceScore = classificationConfidence,
-                            capturedAt = Instant.now().toString(),
-                            submittedAt = Instant.now().toString(),
+                            confidenceScore = roundedConfidence,
+                            capturedAt = submissionManager.formatTimestamp(),
+                            submittedAt = submissionManager.formatTimestamp(),
                             trialStage = it.trialStage,
                             season = it.season,
-                            imageHash = sessionPayload?.sessionId ?: "mock-hash"
+                            imageHash = imageHash
                         )
                     }
 

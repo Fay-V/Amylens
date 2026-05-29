@@ -19,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.amylens.mobile.m1.qr_and_device_setup.ServerConfigRepository
 import com.amylens.mobile.m2.submission_and_sync.ApiClientFactory
 import kotlinx.coroutines.launch
 
@@ -37,8 +36,8 @@ fun MetadataSelectionScreenPreview() {
         MetadataSelectionContent(
             researchers = listOf("Juan Dela Cruz", "Maria Clara"),
             varieties = listOf("NSIC RC 222", "IR64"),
-            trialStages = listOf("Vegetative", "OYT", "PYT", "MET", "NCT"),
-            seasons = listOf("Wet season 2025", "Dry", "Wet"),
+            trialStages = listOf("OYT", "PYT", "MET", "NCT"),
+            seasons = listOf("Dry", "Wet"),
             isLoading = false,
             isOfflineMode = false,
             pendingUploads = 0,
@@ -64,14 +63,18 @@ fun MetadataSelectionScreen(
     var pendingUploads by remember { mutableStateOf(0) }
     
     // Fixed options per spec
-    val trialStages = listOf("Vegetative", "OYT", "PYT", "MET", "NCT")
-    val seasons = listOf("Wet season 2025", "Dry", "Wet")
+    val trialStages = listOf("OYT", "PYT", "MET", "NCT")
+    val seasons = listOf("Dry", "Wet")
     
     // Load data
     LaunchedEffect(Unit) {
         scope.launch {
             try {
-                val baseUrl = ServerConfigRepository.getHostUrl(context) ?: "https://amylens-backend.onrender.com"
+                // Priority 1: Production URL from user
+                // Priority 2: Configured URL from QR scan
+                // Priority 3: Fallback
+                val baseUrl = "https://amylens-backend.onrender.com"
+
                 val apiService = ApiClientFactory.createApiService(context, baseUrl)
                 
                 val researchersList = apiService.getResearchers()

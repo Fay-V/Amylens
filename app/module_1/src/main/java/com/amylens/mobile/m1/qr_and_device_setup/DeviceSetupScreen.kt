@@ -1,6 +1,7 @@
 package com.amylens.mobile.m1.qr_and_device_setup
 
 import android.Manifest
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,6 +61,7 @@ fun DeviceSetupScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val isDebug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     // Check if both URL and Key are saved
     val initialState: DeviceSetupState = if (ServerConfigRepository.isConfigured(context)) {
@@ -178,7 +180,9 @@ fun DeviceSetupScreen(
                 when (val s = state) {
                     is DeviceSetupState.Setup -> SetupDeviceView(
                         hasPermission = hasCameraPermission,
-                        onConfigScanned = ::onConfigScanned
+                        isDebug = isDebug,
+                        onConfigScanned = ::onConfigScanned,
+                        onSkip = onAuthorized
                     )
                     is DeviceSetupState.Authorizing  -> AuthorizingView()
                     is DeviceSetupState.Authorized   -> AuthorizedView(onProceed = onAuthorized)
@@ -193,7 +197,9 @@ fun DeviceSetupScreen(
                     )
                     is DeviceSetupState.Unauthorized -> UnauthorizedView(
                         reason  = s.reason,
-                        onRetry = { state = DeviceSetupState.Setup }
+                        isDebug = isDebug,
+                        onRetry = { state = DeviceSetupState.Setup },
+                        onSkip = onAuthorized
                     )
                 }
             }
@@ -245,7 +251,9 @@ private suspend fun runAuthFlow(
 @Composable
 private fun SetupDeviceView(
     hasPermission: Boolean,
-    onConfigScanned: (String) -> Unit
+    isDebug: Boolean = false,
+    onConfigScanned: (String) -> Unit,
+    onSkip: () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -299,6 +307,18 @@ private fun SetupDeviceView(
                 fontSize = 13.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
+
+            if (isDebug) {
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = onSkip,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333))
+                ) {
+                    Text("Skip (Dev Only)", color = Color.Gray)
+                }
+            }
         }
     }
 }
@@ -371,7 +391,12 @@ private fun PendingView(onRetry: () -> Unit) {
 }
 
 @Composable
-private fun UnauthorizedView(reason: String, onRetry: () -> Unit) {
+private fun UnauthorizedView(
+    reason: String,
+    isDebug: Boolean = false,
+    onRetry: () -> Unit,
+    onSkip: () -> Unit = {}
+) {
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -390,6 +415,13 @@ private fun UnauthorizedView(reason: String, onRetry: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = BtnColor)
         ) {
             Text("Retry", color = TextPrimary)
+        }
+        
+        if (isDebug) {
+            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = onSkip) {
+                Text("Skip authentication (Dev Only)", color = Color.Gray, fontSize = 12.sp)
+            }
         }
     }
 }

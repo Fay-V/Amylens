@@ -1,5 +1,6 @@
 package com.amylens.mobile.m1
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -9,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,8 +25,11 @@ private val AccentGreen = Color(0xFF4CAF50)
 @Composable
 fun NewSessionScreen(
     onCapture: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSkipCapture: (pixels: IntArray, width: Int, height: Int) -> Unit = { _, _, _ -> }
 ) {
+    val context = LocalContext.current
+    val isDebug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     var imageSelected by remember { mutableStateOf(false) }
 
     Column(
@@ -97,6 +102,24 @@ fun NewSessionScreen(
                 enabled = false
             ) {
                 Text("⊞ Picker", color = TextMuted)
+            }
+        }
+
+        if (isDebug) {
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    // Generate a 100x100 mock grain image (gray square)
+                    val w = 150
+                    val h = 150
+                    val mockPixels = IntArray(w * h) { 0xFF808080.toInt() }
+                    onSkipCapture(mockPixels, w, h)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333))
+            ) {
+                Text("Skip Capture (Dev Only)", color = Color.Gray)
             }
         }
 

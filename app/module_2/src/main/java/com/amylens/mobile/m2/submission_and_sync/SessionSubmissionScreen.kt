@@ -322,7 +322,7 @@ fun SubmissionSendingPreview() {
                 deviceSsaid = "a3f2b9c1",
                 userName = "Juan",
                 variety = "IR64",
-                amyloseClass = "Medium",
+                amyloseClass = "Intermediate",
                 confidenceScore = 0.91,
                 capturedAt = "2025-07-14T09:44:01Z",
                 submittedAt = "2025-07-14T09:44:01Z",

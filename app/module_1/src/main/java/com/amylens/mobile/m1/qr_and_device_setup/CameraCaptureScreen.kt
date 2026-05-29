@@ -1,5 +1,9 @@
 package com.amylens.mobile.m1.qr_and_device_setup
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -10,9 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 
 private val BgScreen    = Color(0xFF121212)
 private val TextPrimary = Color(0xFFEEEEEE)
@@ -28,8 +34,32 @@ fun CameraCaptureScreen(
     onCaptureDone: (pixels: IntArray, width: Int, height: Int) -> Unit,
     onCancel: () -> Unit
 ) {
+    val context = LocalContext.current
     val captureRequested = remember { mutableStateOf(false) }
     val density = LocalDensity.current
+
+    // ── Permission Handling ────────────────────────────────────────────────
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+    }
+
+    // Request permission immediately if not granted
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
 
     // Convert the overlay dp size to pixels once so CameraPreviewView can crop
     // the bitmap to exactly this region.
@@ -40,15 +70,35 @@ fun CameraCaptureScreen(
             .fillMaxSize()
             .background(BgScreen)
     ) {
-        CameraPreviewView(
-            modifier         = Modifier.fillMaxSize(),
-            onQrCodeScanned  = {},
-            captureRequested = captureRequested,
-            roiSizePx        = roiSizePx,
-            onFrameCaptured  = { pixels, width, height ->
-                onCaptureDone(pixels, width, height)
+        if (hasCameraPermission) {
+            CameraPreviewView(
+                modifier         = Modifier.fillMaxSize(),
+                onQrCodeScanned  = {},
+                captureRequested = captureRequested,
+                roiSizePx        = roiSizePx,
+                onFrameCaptured  = { pixels, width, height ->
+                    onCaptureDone(pixels, width, height)
+                }
+            )
+        } else {
+            // Permission missing view
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text("Camera permission is required", color = TextPrimary)
+                Button(
+                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                ) {
+                    Text("Grant Permission")
+                }
+                TextButton(onClick = onCancel) {
+                    Text("Cancel", color = TextMuted)
+                }
             }
-        )
+        }
 
         // Visual overlay — must match ROI_SIZE_DP exactly so the user knows what
         // area will be captured.

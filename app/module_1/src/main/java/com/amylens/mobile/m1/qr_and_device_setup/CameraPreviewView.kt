@@ -22,7 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 @Composable
 fun CameraPreviewView(
     modifier: Modifier = Modifier,
-    onQrCodeScanned: (String) -> Unit,
+    onQrCodeScanned: ((String) -> Unit)? = null,
     captureRequested: MutableState<Boolean>? = null,
     // Size in pixels of the centre ROI box shown in CameraCaptureScreen.
     // When non-zero, the captured bitmap is cropped to this square before pixels
@@ -47,17 +47,21 @@ fun CameraPreviewView(
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
 
-                val imageAnalyzer = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
-                    .also {
-                        it.setAnalyzer(
-                            ContextCompat.getMainExecutor(context),
-                            QRCodeAnalyzer(onQrCodeScanned)
-                        )
-                    }
+                val useCases = mutableListOf<androidx.camera.core.UseCase>(preview)
 
-                val useCases = mutableListOf(preview, imageAnalyzer)
+                // Only add QR analyzer if a callback is provided and we aren't primarily capturing
+                if (onQrCodeScanned != null && captureRequested == null) {
+                    val imageAnalyzer = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also {
+                            it.setAnalyzer(
+                                ContextCompat.getMainExecutor(context),
+                                QRCodeAnalyzer(onQrCodeScanned)
+                            )
+                        }
+                    useCases.add(imageAnalyzer)
+                }
 
                 if (captureRequested != null && onFrameCaptured != null) {
                     val imageCapture = ImageCapture.Builder()
@@ -68,12 +72,17 @@ fun CameraPreviewView(
                     useCases.add(imageCapture)
                 }
 
-                cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    *useCases.toTypedArray()
-                )
+                try {
+                    cameraProvider.unbindAll()
+                    cameraProvider.bindToLifecycle(
+                        lifecycleOwner,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        *useCases.toTypedArray()
+                    )
+                    android.util.Log.d("CameraPreviewView", "Camera bound successfully with ${useCases.size} use cases")
+                } catch (e: Exception) {
+                    android.util.Log.e("CameraPreviewView", "Use case binding failed", e)
+                }
             }, ContextCompat.getMainExecutor(context))
 
             previewView
