@@ -49,7 +49,12 @@ fun SegmentationResultView(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(
+                    top = 40.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = 0.dp
+                ),
             shape  = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(containerColor = BgCard)
         ) {
